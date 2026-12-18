@@ -1,0 +1,98 @@
+{
+  "siniflar": [
+    "saglikli",
+    "bakteriyel_leke",
+    "erken_yaniklik",
+    "gec_yaniklik",
+    "yaprak_kufu",
+    "septorya_yaprak_lekesi",
+    "sari_yaprak_kivircikligi",
+    "mozaik_virusu"
+  ],
+  "tohum": 20261218,
+  "esikler": {
+    "yakin_kopya_hamming": 8,
+    "pv_test_sizinti_hamming": 6
+  },
+  "atilan_okunamayan": {
+    "plantdoc": 0,
+    "plantvillage": 0
+  },
+  "plantdoc_yakin_kopya_kumeleri": {
+    "kume_sayisi": 719,
+    "goruntu_sayisi": 744,
+    "birden_fazla_goruntulu_kume": 25,
+    "farkli_siniflar_iceren_kume": 8
+  },
+  "plantvillage_test_sizintisi_atilan": 1,
+  "plantdoc": {
+    "dogrulama": {
+      "saglikli": 6,
+      "bakteriyel_leke": 12,
+      "erken_yaniklik": 9,
+      "gec_yaniklik": 12,
+      "yaprak_kufu": 9,
+      "septorya_yaprak_lekesi": 18,
+      "sari_yaprak_kivircikligi": 7,
+      "mozaik_virusu": 5,
+      "toplam": 78
+    },
+    "egitim": {
+      "saglikli": 35,
+      "bakteriyel_leke": 68,
+      "erken_yaniklik": 49,
+      "gec_yaniklik": 69,
+      "yaprak_kufu": 52,
+      "septorya_yaprak_lekesi": 103,
+      "sari_yaprak_kivircikligi": 42,
+      "mozaik_virusu": 30,
+      "toplam": 448
+    },
+    "test": {
+      "saglikli": 22,
+      "bakteriyel_leke": 30,
+      "erken_yaniklik": 30,
+      "gec_yaniklik": 30,
+      "yaprak_kufu": 30,
+      "septorya_yaprak_lekesi": 30,
+      "sari_yaprak_kivircikligi": 27,
+      "mozaik_virusu": 19,
+      "toplam": 218
+    }
+  },
+  "plantvillage": {
+    "atildi_sizinti": {
+      "saglikli": 0,
+      "bakteriyel_leke": 0,
+      "erken_yaniklik": 0,
+      "gec_yaniklik": 0,
+      "yaprak_kufu": 0,
+      "septorya_yaprak_lekesi": 0,
+      "sari_yaprak_kivircikligi": 1,
+      "mozaik_virusu": 0,
+      "toplam": 1
+    },
+    "dogrulama": {
+      "saglikli": 159,
+      "bakteriyel_leke": 213,
+      "erken_yaniklik": 100,
+      "gec_yaniklik": 191,
+      "yaprak_kufu": 95,
+      "septorya_yaprak_lekesi": 177,
+      "sari_yaprak_kivircikligi": 536,
+      "mozaik_virusu": 37,
+      "toplam": 1508
+    },
+    "egitim": {
+      "saglikli": 1432,
+      "bakteriyel_leke": 1914,
+      "erken_yaniklik": 900,
+      "gec_yaniklik": 1718,
+      "yaprak_kufu": 857,
+      "septorya_yaprak_lekesi": 1594,
+      "sari_yaprak_kivircikligi": 4820,
+      "mozaik_virusu": 336,
+      "toplam": 13571
+    }
+  }
+}

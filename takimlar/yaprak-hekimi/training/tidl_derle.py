@@ -1,0 +1,134 @@
+"""ONNX modelini T3 Gemstone O1'in C7x/MMA hızlandırıcısı için TIDL ile derler (AM67A / J722S, SDK 11.00).
+
+Ortam: x86_64 Ubuntu 22.04, Python 3.10, TI edgeai-tidl-tools 11_00_06_00 (SOC=am67a). Kartın C7x
+yazılımı 11_00_00_00 ile uyumlu sürüm budur. Kurulum ve çalıştırma adımları training/tidl_derle_colab.ipynb
+içindedir (Google Colab'da tarayıcıdan çalışır).
+
+Kalibrasyon kareleri training/kalibrasyon/ altındaki 40 PlantDoc eğitim görüntüsüdür (test setinden değil).
+Ön işleme kartla aynıdır (src/onisleme.py).
+
+Derleme sonrası aynı kareler ve test-seti/ üzerinde CPU (float) ile TIDL (8 bit, x86 öykünmesi) çıktıları
+karşılaştırılır ve docs/tidl_derleme_raporu.json yazılır.
+
+Kullanım:
+  export TIDL_TOOLS_PATH=<edgeai-tidl-tools>/tools/AM67A/tidl_tools
+  export LD_LIBRARY_PATH=$TIDL_TOOLS_PATH:$LD_LIBRARY_PATH
+  python3 training/tidl_derle.py --model model/yaprak_hekimi.onnx --artifacts model/artifacts [--bit 8]
+"""
+import argparse
+import json
+import os
+import shutil
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import onnxruntime as ort
+
+TAKIM = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(TAKIM / "src"))
+from onisleme import hazirla, oku  # noqa: E402
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--model", type=Path, default=TAKIM / "model" / "yaprak_hekimi.onnx")
+    p.add_argument("--artifacts", type=Path, default=TAKIM / "model" / "artifacts")
+    p.add_argument("--kalibrasyon", type=Path, default=TAKIM / "training" / "kalibrasyon")
+    p.add_argument("--bit", type=int, default=8, choices=[8, 16])
+    p.add_argument("--iterasyon", type=int, default=5)
+    a = p.parse_args()
+
+    araclar = os.environ.get("TIDL_TOOLS_PATH")
+    if not araclar:
+        raise SystemExit("TIDL_TOOLS_PATH tanımlı değil (edgeai-tidl-tools/tools/AM67A/tidl_tools)")
+    if "TIDLCompilationProvider" not in ort.get_available_providers():
+        raise SystemExit(f"TIDLCompilationProvider yok: {ort.get_available_providers()}. "
+                         "TI onnxruntime_tidl paketini kurun (tidl_derle_colab.ipynb).")
+
+    kareler = sorted(a.kalibrasyon.glob("*.jpg"))
+    girdiler = [hazirla(oku(y)) for y in kareler]
+    print(f"kalibrasyon karesi: {len(girdiler)}")
+
+    shutil.rmtree(a.artifacts, ignore_errors=True)
+    a.artifacts.mkdir(parents=True)
+    # TI edgeai-tidl-tools örneklerindeki (examples/osrt_python/common_utils.py) varsayılan seçenekler
+    secenekler = {
+        "tidl_tools_path": araclar,
+        "artifacts_folder": str(a.artifacts),
+        "platform": "J7",
+        "version": "7.2",
+        "tensor_bits": a.bit,
+        "debug_level": 0,
+        "max_num_subgraphs": 16,
+        "deny_list": "",
+        "deny_list:layer_type": "",
+        "deny_list:layer_name": "",
+        "model_type": "",
+        "accuracy_level": 1,
+        "advanced_options:calibration_frames": len(girdiler),
+        "advanced_options:calibration_iterations": a.iterasyon,
+        "advanced_options:add_data_convert_ops": 3,
+        "ti_internal_nc_flag": 1601,
+    }
+    so = ort.SessionOptions()
+    so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+    t0 = time.time()
+    oturum = ort.InferenceSession(str(a.model), providers=["TIDLCompilationProvider", "CPUExecutionProvider"],
+                                  provider_options=[secenekler, {}], sess_options=so)
+    giris = oturum.get_inputs()[0].name
+    for x in girdiler:
+        oturum.run(None, {giris: x})
+    del oturum
+    gecici = a.artifacts / "tempDir"
+    if gecici.exists():
+        shutil.rmtree(gecici)
+    print(f"derlendi ({time.time() - t0:.0f} sn) -> {sorted(os.listdir(a.artifacts))}")
+
+    # Hızlandırıcıya atanan düğümler
+    izinli = (a.artifacts / "allowedNode.txt").read_text().split() if (a.artifacts / "allowedNode.txt").exists() else []
+    meta = (a.artifacts / "onnxrtMetaData.txt").read_text() if (a.artifacts / "onnxrtMetaData.txt").exists() else ""
+    toplam_dugum = next((int(s.split("=")[1]) for s in meta.splitlines() if s.startswith("numGraphNodes")), None)
+    alt_graf = sum(1 for s in meta.splitlines() if ":subGraphName=" in s)
+
+    # CPU (float) ile TIDL öykünmesi (x86) karşılaştırması
+    cpu = ort.InferenceSession(str(a.model), providers=["CPUExecutionProvider"])
+    tidl = ort.InferenceSession(str(a.model), providers=["TIDLExecutionProvider", "CPUExecutionProvider"],
+                                provider_options=[{"tidl_tools_path": araclar, "artifacts_folder": str(a.artifacts)}, {}],
+                                sess_options=so)
+    siniflar = (TAKIM / "test-seti" / "siniflar.txt").read_text(encoding="utf-8").split()
+    test = []
+    for i, s in enumerate(siniflar):
+        test += [(y, i) for y in sorted((TAKIM / "test-seti" / "goruntuler" / s).glob("*.jpg"))]
+    uyum, dogru_cpu, dogru_tidl, farklar = 0, 0, 0, []
+    for yol, etiket in test:
+        x = hazirla(oku(yol))
+        c = cpu.run(None, {giris: x})[0][0]
+        t = tidl.run(None, {giris: x})[0][0]
+        farklar.append(float(np.abs(c - t).max()))
+        uyum += int(c.argmax() == t.argmax())
+        dogru_cpu += int(c.argmax() == etiket)
+        dogru_tidl += int(t.argmax() == etiket)
+    rapor = {
+        "araclar": "edgeai-tidl-tools 11_00_06_00, SOC=am67a",
+        "tensor_bits": a.bit,
+        "kalibrasyon_karesi": len(girdiler),
+        "kalibrasyon_iterasyonu": a.iterasyon,
+        "onnx_dugum_sayisi": toplam_dugum,
+        "hizlandiriciya_atanan_dugum": len(izinli),
+        "alt_graf_sayisi": alt_graf,
+        "test_ornek_sayisi": len(test),
+        "cpu_tidl_top1_uyumu": round(uyum / len(test), 4),
+        "cpu_float_dogruluk": round(dogru_cpu / len(test), 4),
+        "tidl_oykunme_dogruluk": round(dogru_tidl / len(test), 4),
+        "logit_mutlak_fark_ortalama": round(float(np.mean(farklar)), 4),
+        "logit_mutlak_fark_en_buyuk": round(float(np.max(farklar)), 4),
+    }
+    (TAKIM / "docs" / "tidl_derleme_raporu.json").write_text(json.dumps(rapor, ensure_ascii=False, indent=2),
+                                                             encoding="utf-8")
+    print(json.dumps(rapor, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

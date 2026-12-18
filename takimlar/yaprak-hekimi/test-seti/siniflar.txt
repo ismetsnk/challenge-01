@@ -1,0 +1,8 @@
+saglikli
+bakteriyel_leke
+erken_yaniklik
+gec_yaniklik
+yaprak_kufu
+septorya_yaprak_lekesi
+sari_yaprak_kivircikligi
+mozaik_virusu

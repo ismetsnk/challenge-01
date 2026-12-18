@@ -1,0 +1,25 @@
+{
+  "metrik_adi": "makro-F1 (8 sınıf)",
+  "metrik_degeri": 0.5761,
+  "fps": 124.8,
+  "gecikme_ort_ms": 8.01,
+  "gecikme_p95_ms": 9.01,
+  "ornek_sayisi": 218,
+  "ek_metrikler": {
+    "dogruluk": 0.5872,
+    "top2_dogruluk": 0.7752,
+    "f1_saglikli": 0.7619,
+    "f1_bakteriyel_leke": 0.1961,
+    "f1_erken_yaniklik": 0.5263,
+    "f1_gec_yaniklik": 0.8,
+    "f1_yaprak_kufu": 0.5846,
+    "f1_septorya_yaprak_lekesi": 0.5676,
+    "f1_sari_yaprak_kivircikligi": 0.7719,
+    "f1_mozaik_virusu": 0.4,
+    "guven_esigi": 0.64,
+    "kabul_orani": 0.8211,
+    "kabul_edilenlerde_dogruluk": 0.6201,
+    "uctan_uca_gecikme_ort_ms": 20.87,
+    "tidl_hizlandirici": 0
+  }
+}
