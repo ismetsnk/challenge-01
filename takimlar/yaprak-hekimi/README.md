@@ -83,7 +83,7 @@ oturumu bu yayını karta, kartın web arayüzünü de dizüstüne taşır. Çı
 ssh -p <port> -R 8080:<telefon-ip>:8080 -L 8765:localhost:8765 <kullanici>@<uzak-kart>
 # Kartta (aynı SSH oturumunda)
 sudo su
-apt install -y t3-gem-o1-edgeai     # uzak kartlarda her oturumda gerekebilir
+apt update && apt install -y t3-gem-o1-edgeai     # uzak kartlarda her oturumda gerekir; ardından `reboot` ve yeniden bağlanma
 source /opt/t3-edgeai-env
 python3 src/canli.py --kaynak http://localhost:8080/video --web-port 8765
 # Dizüstü tarayıcısında: http://localhost:8765
@@ -140,9 +140,10 @@ python3 src/canli.py --kaynak http://localhost:8080/video --web-port 8765
   - **"Emin değilim" eşiği** kat dışı tahminlerden seçildi: kabul edilen kararlarda doğruluğu %80'e ulaştıran en düşük
     eşik (0,65; sıcaklık 0,54). Ayrıntı: `docs/esik_raporu.json`.
 - **Hızlandırıcıya derleme:** TI edgeai-tidl-tools 11_00_06_00 (`SOC=am67a`, kartın C7x yazılımı 11_00_00_00 ile
-  uyumlu), ONNX Runtime `TIDLCompilationProvider`, `accuracy_level=1`, 40 PlantDoc eğitim görüntüsüyle kalibrasyon.
-  Derleyici x86 Ubuntu gerektirir: `training/tidl_derle_colab.ipynb` (betik: `training/tidl_derle.py`). Bit genişliği,
-  test etiketlerine bakılmadan CPU (float) ile TIDL çıktılarının uyumuna göre seçilir. Rapor:
+  uyumlu; `c7x_firmware_version=11_00_00_00`), ONNX Runtime `TIDLCompilationProvider`, `accuracy_level=1`, 40 PlantDoc
+  eğitim görüntüsüyle kalibrasyon. Betik, derlenmiş ağın başlığını karttaki aygıt yazılımına karşı denetler.
+  Derleyici x86 Ubuntu gerektirir: `training/tidl_derle_colab.ipynb` (betik: `training/tidl_derle.py`). Nicemleme
+  seçeneği, test etiketlerine bakılmadan CPU (float) ile TIDL çıktılarının uyumuna göre seçilir. Rapor:
   `docs/tidl_derleme_raporu.json`.
 - **Hızlandırıcıda / CPU'da çalışan kısım:** Ağın tamamı (normalizasyon, omurga, baş, havuzlama) C7x/MMA için
   tasarlandı. CPU'da JPEG çözme, kırpma ve ölçekleme, softmax, ısı haritası çizimi ve web arayüzü çalışır. Atanan düğüm
