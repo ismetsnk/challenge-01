@@ -7,7 +7,7 @@ içindedir (Google Colab'da tarayıcıdan çalışır).
 Kalibrasyon kareleri training/kalibrasyon/ altındaki 40 PlantDoc eğitim görüntüsüdür (test setinden değil).
 Ön işleme kartla aynıdır (src/onisleme.py).
 
-Derleme sonrası test-seti/ görüntülerinde CPU (float) ile TIDL (x86 öykünmesi) çıktılarının uyumu ölçülür ve
+Derleme sonrası test-seti/ görüntülerinden eşit aralıkla seçilen 120'sinde CPU (float) ile TIDL (x86 öykünmesi) çıktılarının uyumu ölçülür ve
 docs/tidl_derleme_raporu.json yazılır. Uyum ölçümü etiketleri kullanmaz; başarım yalnızca --dogruluk verilirse
 hesaplanır. Böylece derleme ayarı seçerken test başarımına bakılmamış olur.
 
@@ -40,6 +40,8 @@ def main():
     p.add_argument("--bit", type=int, default=8, choices=[8, 16])
     p.add_argument("--iterasyon", type=int, default=5)
     p.add_argument("--dogruluk", action="store_true", help="test etiketleriyle doğruluğu da hesapla (yalnız son model)")
+    p.add_argument("--uyum-ornek", type=int, default=120, help="uyum ölçümünde eşit aralıkla seçilen görüntü sayısı (0: hepsi); "
+                                                              "x86 öykünmesi yavaştır")
     p.add_argument("--rapor", type=Path, default=TAKIM / "docs" / "tidl_derleme_raporu.json")
     a = p.parse_args()
 
@@ -83,8 +85,9 @@ def main():
     oturum = ort.InferenceSession(str(a.model), providers=["TIDLCompilationProvider", "CPUExecutionProvider"],
                                   provider_options=[secenekler, {}], sess_options=so)
     giris = oturum.get_inputs()[0].name
-    for x in girdiler:
-        oturum.run(None, {giris: x})
+    for i, x in enumerate(girdiler, 1):
+        oturum.run(None, {giris: x})  # son karede kalibrasyon ve derleme çalışır
+        print(f"kare {i}/{len(girdiler)} ({time.time() - t0:.0f} sn)", flush=True)
     del oturum
     gecici = a.artifacts / "tempDir"
     if gecici.exists():
@@ -105,8 +108,12 @@ def main():
     test = []
     for i, s in enumerate(siniflar):
         test += [(y, i) for y in sorted((TAKIM / "test-seti" / "goruntuler" / s).glob("*.jpg"))]
+    if a.uyum_ornek and not a.dogruluk and a.uyum_ornek < len(test):
+        test = [test[i] for i in np.linspace(0, len(test) - 1, a.uyum_ornek).astype(int)]
     uyum, dogru_cpu, dogru_tidl, farklar = 0, 0, 0, []
-    for yol, etiket in test:
+    for n_, (yol, etiket) in enumerate(test, 1):
+        if n_ % 20 == 0:
+            print(f"uyum ölçümü {n_}/{len(test)} ({time.time() - t0:.0f} sn)", flush=True)
         x = hazirla(oku(yol), boy)
         c = cpu.run(None, {giris: x})[0][0]
         t = tidl.run(None, {giris: x})[0][0]
@@ -122,7 +129,7 @@ def main():
         "onnx_dugum_sayisi": toplam_dugum,
         "hizlandiriciya_atanan_dugum": len(izinli),
         "alt_graf_sayisi": alt_graf,
-        "test_ornek_sayisi": len(test),
+        "uyum_ornek_sayisi": len(test),
         "cpu_tidl_top1_uyumu": round(uyum / len(test), 4),
         "logit_mutlak_fark_ortalama": round(float(np.mean(farklar)), 4),
         "logit_mutlak_fark_en_buyuk": round(float(np.max(farklar)), 4),
