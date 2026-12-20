@@ -14,12 +14,13 @@ hesaplanır. Böylece derleme ayarı seçerken test başarımına bakılmamış 
 Kullanım:
   export TIDL_TOOLS_PATH=<edgeai-tidl-tools>/tools/AM67A/tidl_tools
   export LD_LIBRARY_PATH=$TIDL_TOOLS_PATH:$LD_LIBRARY_PATH
-  python3 training/tidl_derle.py --model model/yaprak_hekimi.onnx --artifacts model/artifacts [--bit 8]
+  python3 training/tidl_derle.py --model model/yaprak_hekimi.onnx --artifacts model/artifacts [--bit 8] [--olcek-turu 4]
 """
 import argparse
 import json
 import os
 import shutil
+import struct
 import sys
 import time
 from pathlib import Path
@@ -31,6 +32,9 @@ TAKIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TAKIM / "src"))
 from onisleme import hazirla, oku  # noqa: E402
 
+C7X_SURUMU = "11_00_00_00"   # karttaki t3-gem-o1-edgeai 11.0 paketinin C7x aygıt yazılımı
+KART_NET_SURUMU = 0x20250429  # bu aygıt yazılımının kabul ettiği derlenmiş ağ başlığı
+
 
 def main():
     p = argparse.ArgumentParser()
@@ -38,7 +42,9 @@ def main():
     p.add_argument("--artifacts", type=Path, default=TAKIM / "model" / "artifacts")
     p.add_argument("--kalibrasyon", type=Path, default=TAKIM / "training" / "kalibrasyon")
     p.add_argument("--bit", type=int, default=8, choices=[8, 16])
-    p.add_argument("--iterasyon", type=int, default=5)
+    p.add_argument("--olcek-turu", type=int, default=4, choices=[0, 1, 4], help="nicemleme ölçeği: 0 tensör başına, "
+                                                                                  "1 ikinin kuvveti, 4 asimetrik ve kanal başına")
+    p.add_argument("--iterasyon", type=int, default=10)
     p.add_argument("--dogruluk", action="store_true", help="test etiketleriyle doğruluğu da hesapla (yalnız son model)")
     p.add_argument("--uyum-ornek", type=int, default=120, help="uyum ölçümünde eşit aralıkla seçilen görüntü sayısı (0: hepsi); "
                                                               "x86 öykünmesi yavaştır")
@@ -77,6 +83,8 @@ def main():
         "advanced_options:calibration_frames": len(girdiler),
         "advanced_options:calibration_iterations": a.iterasyon,
         "advanced_options:add_data_convert_ops": 3,
+        "advanced_options:quantization_scale_type": a.olcek_turu,
+        "advanced_options:c7x_firmware_version": C7X_SURUMU,
         "ti_internal_nc_flag": 1601,
     }
     so = ort.SessionOptions()
@@ -93,6 +101,11 @@ def main():
     if gecici.exists():
         shutil.rmtree(gecici)
     print(f"derlendi ({time.time() - t0:.0f} sn) -> {sorted(os.listdir(a.artifacts))}")
+
+    # Ağ başlığı karttaki aygıt yazılımıyla uyuşmuyorsa model kartta açılmaz ya da yanlış sonuç verir
+    net_surumu = {f.name: struct.unpack("<I", f.read_bytes()[:4])[0] for f in sorted(a.artifacts.glob("*_tidl_net.bin"))}
+    if not net_surumu or any(v != KART_NET_SURUMU for v in net_surumu.values()):
+        raise SystemExit(f"derlenmiş ağ başlığı kartla uyumsuz: { {k: hex(v) for k, v in net_surumu.items()} }")
 
     # Hızlandırıcıya atanan düğümler
     izinli = (a.artifacts / "allowedNode.txt").read_text().split() if (a.artifacts / "allowedNode.txt").exists() else []
@@ -123,7 +136,10 @@ def main():
         dogru_tidl += int(t.argmax() == etiket)
     rapor = {
         "araclar": "edgeai-tidl-tools 11_00_06_00, SOC=am67a",
+        "c7x_firmware_version": C7X_SURUMU,
+        "derlenmis_ag_basligi": {k: hex(v) for k, v in net_surumu.items()},
         "tensor_bits": a.bit,
+        "quantization_scale_type": a.olcek_turu,
         "kalibrasyon_karesi": len(girdiler),
         "kalibrasyon_iterasyonu": a.iterasyon,
         "onnx_dugum_sayisi": toplam_dugum,
