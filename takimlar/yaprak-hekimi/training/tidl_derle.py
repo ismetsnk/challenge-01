@@ -7,6 +7,9 @@ içindedir (Google Colab'da tarayıcıdan çalışır).
 Kalibrasyon kareleri training/kalibrasyon/ altındaki 40 PlantDoc eğitim görüntüsüdür (test setinden değil).
 Ön işleme kartla aynıdır (src/onisleme.py).
 
+Derleme ayrı bir süreçte yapılır: onnxruntime_tidl 1.15.0, derleme oturumu aynı süreçte kapatılırken çöküyor
+(dosyalar o ana kadar tamamen yazılmış oluyor). --asama ile iki adım ayrı ayrı da çalıştırılabilir.
+
 Derleme sonrası test-seti/ görüntülerinden eşit aralıkla seçilen 120'sinde CPU (float) ile TIDL (x86 öykünmesi) çıktılarının uyumu ölçülür ve
 docs/tidl_derleme_raporu.json yazılır. Uyum ölçümü etiketleri kullanmaz; başarım yalnızca --dogruluk verilirse
 hesaplanır. Böylece derleme ayarı seçerken test başarımına bakılmamış olur.
@@ -21,6 +24,7 @@ import json
 import os
 import shutil
 import struct
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -48,6 +52,7 @@ def main():
     p.add_argument("--dogruluk", action="store_true", help="test etiketleriyle doğruluğu da hesapla (yalnız son model)")
     p.add_argument("--uyum-ornek", type=int, default=120, help="uyum ölçümünde eşit aralıkla seçilen görüntü sayısı (0: hepsi); "
                                                               "x86 öykünmesi yavaştır")
+    p.add_argument("--asama", choices=["hepsi", "derle", "karsilastir"], default="hepsi")
     p.add_argument("--rapor", type=Path, default=TAKIM / "docs" / "tidl_derleme_raporu.json")
     a = p.parse_args()
 
@@ -58,6 +63,16 @@ def main():
         raise SystemExit(f"TIDLCompilationProvider yok: {ort.get_available_providers()}. "
                          "TI onnxruntime_tidl paketini kurun (tidl_derle_colab.ipynb).")
 
+    if a.asama == "hepsi":
+        subprocess.run([sys.executable, *sys.argv, "--asama", "derle"], check=True)
+    if a.asama == "derle":
+        derle(a, araclar)
+        sys.stdout.flush()
+        os._exit(0)  # oturum kapatma çökmesini atla
+    karsilastir(a, araclar)
+
+
+def derle(a, araclar):
     kareler = sorted(a.kalibrasyon.glob("*.jpg"))
     cpu = ort.InferenceSession(str(a.model), providers=["CPUExecutionProvider"])
     boy = cpu.get_inputs()[0].shape[2]
@@ -96,11 +111,16 @@ def main():
     for i, x in enumerate(girdiler, 1):
         oturum.run(None, {giris: x})  # son karede kalibrasyon ve derleme çalışır
         print(f"kare {i}/{len(girdiler)} ({time.time() - t0:.0f} sn)", flush=True)
-    del oturum
-    gecici = a.artifacts / "tempDir"
-    if gecici.exists():
-        shutil.rmtree(gecici)
     print(f"derlendi ({time.time() - t0:.0f} sn) -> {sorted(os.listdir(a.artifacts))}")
+
+
+def karsilastir(a, araclar):
+    t0 = time.time()
+    shutil.rmtree(a.artifacts / "tempDir", ignore_errors=True)
+    cpu = ort.InferenceSession(str(a.model), providers=["CPUExecutionProvider"])
+    giris, boy = cpu.get_inputs()[0].name, cpu.get_inputs()[0].shape[2]
+    so = ort.SessionOptions()
+    so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
 
     # Ağ başlığı karttaki aygıt yazılımıyla uyuşmuyorsa model kartta açılmaz ya da yanlış sonuç verir
     net_surumu = {f.name: struct.unpack("<I", f.read_bytes()[:4])[0] for f in sorted(a.artifacts.glob("*_tidl_net.bin"))}
@@ -108,7 +128,11 @@ def main():
         raise SystemExit(f"derlenmiş ağ başlığı kartla uyumsuz: { {k: hex(v) for k, v in net_surumu.items()} }")
 
     # Hızlandırıcıya atanan düğümler
-    izinli = (a.artifacts / "allowedNode.txt").read_text().split() if (a.artifacts / "allowedNode.txt").exists() else []
+    # allowedNode.txt: alt graf sayısı; ardından her alt graf için düğüm sayısı ve düğüm numaraları
+    d = [int(k) for k in (a.artifacts / "allowedNode.txt").read_text().split()]
+    izinli, konum = 0, 1
+    for _ in range(d[0]):
+        izinli, konum = izinli + d[konum], konum + 1 + d[konum]
     meta = (a.artifacts / "onnxrtMetaData.txt").read_text() if (a.artifacts / "onnxrtMetaData.txt").exists() else ""
     toplam_dugum = next((int(s.split("=")[1]) for s in meta.splitlines() if s.startswith("numGraphNodes")), None)
     alt_graf = sum(1 for s in meta.splitlines() if ":subGraphName=" in s)
@@ -123,7 +147,7 @@ def main():
         test += [(y, i) for y in sorted((TAKIM / "test-seti" / "goruntuler" / s).glob("*.jpg"))]
     if a.uyum_ornek and not a.dogruluk and a.uyum_ornek < len(test):
         test = [test[i] for i in np.linspace(0, len(test) - 1, a.uyum_ornek).astype(int)]
-    uyum, dogru_cpu, dogru_tidl, farklar = 0, 0, 0, []
+    uyum, dogru_cpu, dogru_tidl, farklar, kayit = 0, 0, 0, [], []
     for n_, (yol, etiket) in enumerate(test, 1):
         if n_ % 20 == 0:
             print(f"uyum ölçümü {n_}/{len(test)} ({time.time() - t0:.0f} sn)", flush=True)
@@ -131,6 +155,7 @@ def main():
         c = cpu.run(None, {giris: x})[0][0]
         t = tidl.run(None, {giris: x})[0][0]
         farklar.append(float(np.abs(c - t).max()))
+        kayit.append((c, t))
         uyum += int(c.argmax() == t.argmax())
         dogru_cpu += int(c.argmax() == etiket)
         dogru_tidl += int(t.argmax() == etiket)
@@ -140,10 +165,10 @@ def main():
         "derlenmis_ag_basligi": {k: hex(v) for k, v in net_surumu.items()},
         "tensor_bits": a.bit,
         "quantization_scale_type": a.olcek_turu,
-        "kalibrasyon_karesi": len(girdiler),
+        "kalibrasyon_karesi": len(list(a.kalibrasyon.glob("*.jpg"))),
         "kalibrasyon_iterasyonu": a.iterasyon,
         "onnx_dugum_sayisi": toplam_dugum,
-        "hizlandiriciya_atanan_dugum": len(izinli),
+        "hizlandiriciya_atanan_dugum": izinli,
         "alt_graf_sayisi": alt_graf,
         "uyum_ornek_sayisi": len(test),
         "cpu_tidl_top1_uyumu": round(uyum / len(test), 4),
@@ -154,8 +179,12 @@ def main():
         rapor["cpu_float_dogruluk"] = round(dogru_cpu / len(test), 4)
         rapor["tidl_oykunme_dogruluk"] = round(dogru_tidl / len(test), 4)
     a.rapor.parent.mkdir(parents=True, exist_ok=True)
-    a.rapor.write_text(json.dumps(rapor, ensure_ascii=False, indent=2), encoding="utf-8")
+    a.rapor.write_text(json.dumps(rapor, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    np.savez(a.artifacts.parent / f"{a.artifacts.name}_logit.npz", dosya=[str(y.relative_to(TAKIM)).replace("\\", "/") for y, _ in test],
+             cpu=np.stack([k[0] for k in kayit]), tidl=np.stack([k[1] for k in kayit]))
     print(json.dumps(rapor, ensure_ascii=False, indent=2))
+    sys.stdout.flush()
+    os._exit(0)
 
 
 if __name__ == "__main__":
