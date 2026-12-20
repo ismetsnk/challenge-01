@@ -51,7 +51,9 @@ def main():
                          "TI onnxruntime_tidl paketini kurun (tidl_derle_colab.ipynb).")
 
     kareler = sorted(a.kalibrasyon.glob("*.jpg"))
-    girdiler = [hazirla(oku(y)) for y in kareler]
+    cpu = ort.InferenceSession(str(a.model), providers=["CPUExecutionProvider"])
+    boy = cpu.get_inputs()[0].shape[2]
+    girdiler = [hazirla(oku(y), boy) for y in kareler]
     print(f"kalibrasyon karesi: {len(girdiler)}")
 
     shutil.rmtree(a.artifacts, ignore_errors=True)
@@ -96,7 +98,6 @@ def main():
     alt_graf = sum(1 for s in meta.splitlines() if ":subGraphName=" in s)
 
     # CPU (float) ile TIDL öykünmesi (x86) karşılaştırması
-    cpu = ort.InferenceSession(str(a.model), providers=["CPUExecutionProvider"])
     tidl = ort.InferenceSession(str(a.model), providers=["TIDLExecutionProvider", "CPUExecutionProvider"],
                                 provider_options=[{"tidl_tools_path": araclar, "artifacts_folder": str(a.artifacts)}, {}],
                                 sess_options=so)
@@ -106,7 +107,7 @@ def main():
         test += [(y, i) for y in sorted((TAKIM / "test-seti" / "goruntuler" / s).glob("*.jpg"))]
     uyum, dogru_cpu, dogru_tidl, farklar = 0, 0, 0, []
     for yol, etiket in test:
-        x = hazirla(oku(yol))
+        x = hazirla(oku(yol), boy)
         c = cpu.run(None, {giris: x})[0][0]
         t = tidl.run(None, {giris: x})[0][0]
         farklar.append(float(np.abs(c - t).max()))

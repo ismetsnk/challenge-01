@@ -1,10 +1,10 @@
 """Eğitilmiş modeli ONNX'e aktarır, sadeleştirir ve PyTorch çıktısıyla karşılaştırır.
 
-Girdi adı "goruntu" (1x3x224x224, RGB, 0-255 float32), çıktı adı "logit" (1x8). Şekiller sabittir; TIDL
-derleyicisi sabit şekil ister. opset 13 kullanılır.
+Girdi adı "goruntu" (1x3xBxB, RGB, 0-255 float32). Çıktılar: "logit" (1x8) ve "harita" (1x8xhxw, sınıf ısı
+haritası; logit bu haritanın ortalamasıdır). Şekiller sabittir; TIDL derleyicisi sabit şekil ister. opset 13.
 
 Kullanım:
-  python training/disa_aktar.py --agirlik <calisma>/model_en_iyi.pt --cikti model/yaprak_hekimi.onnx
+  python training/disa_aktar.py --agirlik <calisma>/son/model.pt --cikti model/yaprak_hekimi.onnx
 """
 import argparse
 import hashlib
@@ -19,8 +19,8 @@ import torch
 TAKIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TAKIM / "src"))
 sys.path.insert(0, str(TAKIM / "training"))
-from model_tanimi import YaprakHekimi  # noqa: E402
-from onisleme import GIRDI, hazirla, oku  # noqa: E402
+from model_tanimi import DisaAktarim, YaprakHekimi  # noqa: E402
+from onisleme import hazirla, oku  # noqa: E402
 
 
 def main():
@@ -30,13 +30,13 @@ def main():
     a = p.parse_args()
 
     durum = torch.load(a.agirlik, map_location="cpu")
-    model = YaprakHekimi(len(durum["siniflar"]), on_egitimli=False)
-    model.load_state_dict(durum["model"])
-    model.eval()
+    ic = YaprakHekimi(durum["omurga"], 8, on_egitimli=False)
+    ic.load_state_dict(durum["model"])
+    model = DisaAktarim(ic).eval()
 
-    ornek = torch.zeros(1, 3, GIRDI, GIRDI)
+    ornek = torch.zeros(1, 3, durum["boy"], durum["boy"])
     a.cikti.parent.mkdir(parents=True, exist_ok=True)
-    disa_aktar_args = dict(input_names=["goruntu"], output_names=["logit"], opset_version=13, do_constant_folding=True)
+    disa_aktar_args = dict(input_names=["goruntu"], output_names=["logit", "harita"], opset_version=13, do_constant_folding=True)
     try:
         torch.onnx.export(model, ornek, str(a.cikti), dynamo=False, **disa_aktar_args)
     except TypeError:  # eski torch sürümlerinde dynamo argümanı yok
@@ -71,9 +71,9 @@ def main():
     farklar, uyum = [], 0
     kareler = sorted((TAKIM / "training" / "kalibrasyon").glob("*.jpg"))
     for yol in kareler:
-        x = hazirla(oku(yol))
+        x = hazirla(oku(yol), durum["boy"])
         with torch.no_grad():
-            t = model(torch.from_numpy(x)).numpy()
+            t = model(torch.from_numpy(x))[0].numpy()
         o = oturum.run(None, {"goruntu": x})[0]
         farklar.append(float(np.abs(t - o).max()))
         uyum += int(t.argmax() == o.argmax())

@@ -42,20 +42,20 @@ class Siniflandirici:
             self.oturum = ort.InferenceSession(str(model), so, providers=["CPUExecutionProvider"])
             self.saglayici = "CPU"
         self.giris = self.oturum.get_inputs()[0].name
+        self.boy = int(self.oturum.get_inputs()[0].shape[2])
         esik = json.loads(ESIK.read_text(encoding="utf-8")) if ESIK.exists() else {}
         self.sicaklik = float(esik.get("sicaklik", 1.0))
         self.guven_esigi = float(esik.get("guven_esigi", 0.0))
 
-    def logit(self, x: np.ndarray) -> np.ndarray:
-        return self.oturum.run(None, {self.giris: x})[0][0]
+    def calistir(self, x: np.ndarray):
+        """(logit [K], harita [K,h,w]) döndürür. Harita, sınıf kararının konuma göre dağılımıdır."""
+        logit, harita = self.oturum.run(["logit", "harita"], {self.giris: x})
+        return logit.reshape(-1), harita[0]
+
+    def hazirla(self, bgr: np.ndarray) -> np.ndarray:
+        return hazirla(bgr, self.boy)
 
     def olasilik(self, logit: np.ndarray) -> np.ndarray:
         z = logit / self.sicaklik
         z = np.exp(z - z.max())
         return z / z.sum()
-
-    def tahmin(self, bgr: np.ndarray):
-        """(sınıf indeksi, olasılıklar, emin mi) döndürür."""
-        p = self.olasilik(self.logit(hazirla(bgr)))
-        i = int(p.argmax())
-        return i, p, bool(p[i] >= self.guven_esigi)
