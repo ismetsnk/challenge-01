@@ -171,6 +171,8 @@ python3 src/canli.py --kaynak http://localhost:8080/video --web-port 8765
 
 Bilgisayarda ölçüm (kart sonucu değildir). *Float:* `src/degerlendir.py --cpu`, ONNX Runtime CPU
 (`docs/pc_cpu_sonuc.json`). *16 bit:* karta konan derlemenin x86'da TIDL öykünmesi (`docs/tidl_derleme_raporu.json`).
+16 bit sonucu, resmî `olcum/calistir.py` ile de (Ubuntu 22.04, root, internetsiz, x86 öykünmesi) aynen elde edildi; öykünme
+kartla aynı tamsayı hesabını taklit eder ama hız ölçümü değildir.
 
 | | Tarla, float | Tarla, 16 bit | Laboratuvar, float | Laboratuvar, 16 bit |
 |---|---|---|---|---|
