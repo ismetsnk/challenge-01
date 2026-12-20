@@ -1,56 +1,31 @@
-name: TIDL derleme
-# Yalnızca derleme dalında çalışır; yarışma PR'ına dahil değildir.
+name: Jüri provası
+# Yalnızca derleme dalında çalışır; yarışma PR'ına dahil değildir. Resmî olcum/calistir.py'yi x86 TIDL öykünmesiyle dener.
 on:
   push:
     branches: [tidl-derleme]
 permissions:
   contents: read
-  actions: read
-env:
-  ONCEKI: "50608539897"   # artifacts dosyalarını üreten koşu
 jobs:
-  karsilastir:
+  prova:
     runs-on: ubuntu-22.04
-    timeout-minutes: 240
-    strategy:
-      fail-fast: false
-      matrix:
-        ad: [b8_o4, b16_o0, b8_o0]
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - run: bash .github/kur.sh
-      - uses: actions/download-artifact@v4
-        with:
-          name: tidl-cikti
-          path: cikti
-          run-id: ${{ env.ONCEKI }}
-          github-token: ${{ github.token }}
       - run: |
           set -euo pipefail
-          ad=${{ matrix.ad }}; b=${ad%%_*}
-          mkdir -p sonuc
-          cd takimlar/yaprak-hekimi
-          python -u training/tidl_derle.py --asama karsilastir --uyum-ornek 0 --bit ${b#b} --olcek-turu ${ad##*_o} \
-            --artifacts "$GITHUB_WORKSPACE/cikti/artifacts_$ad" --rapor "$GITHUB_WORKSPACE/sonuc/rapor_$ad.json" 2>&1 | grep -v "^$" | tail -80
-          cp "$GITHUB_WORKSPACE/cikti/artifacts_${ad}_logit.npz" "$GITHUB_WORKSPACE/sonuc/"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: uyum-${{ matrix.ad }}
-          path: sonuc/
-  derleme-denetimi:   # düzeltilmiş betiğin baştan sona çalıştığını doğrular
-    runs-on: ubuntu-22.04
-    timeout-minutes: 240
-    steps:
-      - uses: actions/checkout@v4
-      - run: bash .github/kur.sh
-      - run: |
-          set -euo pipefail
-          cd takimlar/yaprak-hekimi
-          python -u training/tidl_derle.py --artifacts "$GITHUB_WORKSPACE/cikti/artifacts" --rapor "$GITHUB_WORKSPACE/cikti/rapor.json" 2>&1 | grep -v "^$" | tail -80
-          sha256sum "$GITHUB_WORKSPACE"/cikti/artifacts/*
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: derleme-denetimi
-          path: cikti/
+          BASE=https://software-dl.ti.com/jacinto7/esd/tidl-tools/11_00_06_00
+          sudo apt-get -qq update && sudo apt-get -qq install -y libyaml-cpp-dev libglib2.0-0 > /dev/null
+          cd /opt && sudo wget -nv "$BASE/TIDL_TOOLS/AM67A/tidl_tools.tar.gz" && sudo tar -xzf tidl_tools.tar.gz
+          [ -e tidl_tools/libvx_tidl_rt.so.1.0 ] || sudo ln -s libvx_tidl_rt.so tidl_tools/libvx_tidl_rt.so.1.0
+          /usr/bin/python3 --version
+          sudo /usr/bin/python3 -m pip -q install "$BASE/OSRT_TOOLS/X86_64_LINUX/UBUNTU_22_04/onnxruntime_tidl-1.15.0-cp310-cp310-linux_x86_64.whl" numpy==1.23.0 opencv-python-headless==4.8.1.78
+          printf 'export TIDL_TOOLS_PATH=/opt/tidl_tools\nexport LD_LIBRARY_PATH=/opt/tidl_tools:$LD_LIBRARY_PATH\n' | sudo tee /opt/t3-edgeai-env
+      - name: Resmî betik
+        run: |
+          set -o pipefail
+          sudo /usr/bin/python3 olcum/calistir.py --takim yaprak-hekimi --cikti /tmp/sonuc --zaman-asimi 6000 2>&1 | tail -60
+      - if: always()
+        run: sudo cat /tmp/sonuc/ozet.json; sudo find /tmp/sonuc -type f | head -20; sudo sh -c 'tail -n 30 /tmp/sonuc/yaprak-hekimi/*.log' || true
+      - if: always()
+        run: |
+          sudo bash -c 'source /opt/t3-edgeai-env; cd takimlar/yaprak-hekimi; timeout 300 /usr/bin/python3 src/canli.py --kaynak test-seti/goruntuler --web-port 8765 --klasor-sure 6 --sure 60 --kaydet /tmp/canli.mp4 & sleep 50; curl -s localhost:8765/durum.json; wait; ls -la /tmp/canli.mp4'
