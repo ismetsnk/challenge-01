@@ -1,30 +1,96 @@
 {
-  "aciklama": "İki eğitim koşusu yalnızca doğrulama bölümüyle karşılaştırıldı; test seti seçimden sonra bir kez ölçüldü.",
-  "kosular": [
-    {
-      "kosu": "kosu1",
-      "ayar": {
-        "epok": 18,
-        "pd_payi": 0.5
-      },
-      "en_iyi_epok": 8,
-      "dog_pd_makro_f1": 0.6497,
-      "dog_pd_dogruluk": 0.6538,
-      "dog_pv_makro_f1": 0.9737,
-      "skor": 0.8931
-    },
-    {
-      "kosu": "kosu2 (seçilen)",
-      "ayar": {
-        "epok": 24,
-        "pd_payi": 0.7
-      },
-      "en_iyi_epok": 8,
-      "dog_pd_makro_f1": 0.7124,
-      "dog_pd_dogruluk": 0.6923,
-      "dog_pv_makro_f1": 0.9601,
-      "skor": 0.9524
-    }
-  ],
-  "secilen": "kosu2"
+ "aciklama": "Bütün ayar seçimi PlantDoc eğitim görüntülerinde (521) küme bazlı 4 katlı çapraz doğrulamayla yapıldı. test-seti/ bu tabloda kullanılmadı.",
+ "capraz_dogrulama": [
+  {
+   "kosu": "A: RegNetX-1.6GF @288, PlantDoc+PlantVillage, damıtma yok",
+   "pd_kat_disi_makro_f1": 0.653,
+   "pd_kat_disi_dogruluk": 0.6756,
+   "sinif_f1": [
+    0.738,
+    0.397,
+    0.6,
+    0.86,
+    0.661,
+    0.719,
+    0.816,
+    0.433
+   ]
+  },
+  {
+   "kosu": "Öğretmen: DINOv2 ViT-B/14 @280 (karta konmaz)",
+   "pd_kat_disi_makro_f1": 0.6816,
+   "pd_kat_disi_dogruluk": 0.6987
+  },
+  {
+   "kosu": "C1: A + damıtma + dış görüntüler + sera verisi (ad_sera, imtiaz)",
+   "pd_kat_disi_makro_f1": 0.6749,
+   "pd_kat_disi_dogruluk": 0.6967,
+   "sinif_f1": [
+    0.725,
+    0.446,
+    0.655,
+    0.863,
+    0.707,
+    0.727,
+    0.804,
+    0.473
+   ],
+   "auroc_diger_bitki": 0.9474,
+   "auroc_genel": 0.9971
+  },
+  {
+   "kosu": "C2: A + damıtma + dış görüntüler",
+   "secildi": true,
+   "pd_kat_disi_makro_f1": 0.68,
+   "pd_kat_disi_dogruluk": 0.6987,
+   "sinif_f1": [
+    0.703,
+    0.397,
+    0.719,
+    0.863,
+    0.729,
+    0.716,
+    0.822,
+    0.491
+   ],
+   "auroc_diger_bitki": 0.9549,
+   "auroc_genel": 0.9967
+  },
+  {
+   "kosu": "C3: C1 + RegNetX-3.2GF @320",
+   "pd_kat_disi_makro_f1": 0.6747,
+   "pd_kat_disi_dogruluk": 0.6967,
+   "sinif_f1": [
+    0.702,
+    0.383,
+    0.661,
+    0.843,
+    0.701,
+    0.746,
+    0.819,
+    0.542
+   ],
+   "auroc_diger_bitki": 0.9532,
+   "auroc_genel": 0.9964
+  }
+ ],
+ "secim_gerekcesi": "C1, C2 ve C3 arasındaki fark (0,005) örnek gürültüsünün altındadır. En az veri kaynağı ve en küçük ağla aynı skoru veren, domates dışı bitkileri en iyi ayıran C2 seçildi.",
+ "test_olcumleri": [
+  {
+   "surum": "v1 (MobileNetV2 @224)",
+   "tarih": "2026-12-18",
+   "makro_f1_tarla": 0.5761,
+   "not": "Eğitiminde test görüntülerine çok benzeyen 5 görüntü vardı; v2'de çıkarıldı."
+  },
+  {
+   "surum": "v2 (RegNetX-1.6GF @288)",
+   "tarih": "2026-12-20",
+   "makro_f1_tarla": 0.6598,
+   "makro_f1_tarla_guven_araligi_95": [
+    0.592,
+    0.718
+   ],
+   "not": "Ayarlar ve eşik sabitlendikten sonra ölçüldü; sonuca göre değişiklik yapılmadı."
+  }
+ ]
 }

@@ -1,5 +1,5 @@
 {
-  "sicaklik": 0.5719,
-  "guven_esigi": 0.64,
-  "aciklama": "Canlı uygulamada softmax(logit / sicaklik) en yüksek olasılığı guven_esigi'nin altında kalan karar 'emin değilim' olarak gösterilir. Değerler yalnızca doğrulama bölümünden seçildi."
+  "sicaklik": 0.54,
+  "guven_esigi": 0.65,
+  "aciklama": "softmax(logit / sicaklik) en yüksek olasılığı guven_esigi'nin altında kalan karar 'emin değilim' olarak gösterilir. Değerler yalnızca eğitim verisinin kat dışı tahminlerinden seçildi (training/esik_sec.py)."
 }

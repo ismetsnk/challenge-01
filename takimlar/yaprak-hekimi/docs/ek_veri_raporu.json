@@ -1,0 +1,65 @@
+{
+  "esikler": {
+    "dhash": 8,
+    "dinov2_kosinus": 0.92,
+    "yaprak_kumesi_kosinus": 0.9
+  },
+  "egitim": {
+    "ad_sera": {
+      "saglikli": 104,
+      "bakteriyel_leke": 96,
+      "erken_yaniklik": 11,
+      "mozaik_virusu": 291
+    },
+    "imtiaz": {
+      "saglikli": 179
+    },
+    "plantdoc": {
+      "saglikli": 41,
+      "bakteriyel_leke": 80,
+      "erken_yaniklik": 57,
+      "gec_yaniklik": 81,
+      "yaprak_kufu": 61,
+      "septorya_yaprak_lekesi": 119,
+      "sari_yaprak_kivircikligi": 47,
+      "mozaik_virusu": 35
+    },
+    "plantvillage": {
+      "saglikli": 700,
+      "bakteriyel_leke": 700,
+      "erken_yaniklik": 700,
+      "gec_yaniklik": 700,
+      "yaprak_kufu": 700,
+      "septorya_yaprak_lekesi": 700,
+      "sari_yaprak_kivircikligi": 700,
+      "mozaik_virusu": 223
+    }
+  },
+  "egitim_toplam": 6325,
+  "sizinti_nedeniyle_atilan": {
+    "plantdoc": {
+      "erken_yaniklik": 1,
+      "septorya_yaprak_lekesi": 2,
+      "sari_yaprak_kivircikligi": 2
+    }
+  },
+  "sizinti_toplam": 5,
+  "test_tarla_plantdoc": 218,
+  "test_laboratuvar_plantvillage": {
+    "saglikli": 30,
+    "bakteriyel_leke": 30,
+    "erken_yaniklik": 30,
+    "gec_yaniklik": 30,
+    "yaprak_kufu": 30,
+    "septorya_yaprak_lekesi": 30,
+    "sari_yaprak_kivircikligi": 30,
+    "mozaik_virusu": 30
+  },
+  "egitime_benzedigi_icin_lab_testine_alinmayan": 489,
+  "dis_goruntuler": {
+    "bitki_egitim": 900,
+    "genel_egitim": 1000,
+    "bitki_test": 166,
+    "genel_test": 300
+  }
+}

@@ -1,6 +1,10 @@
 # Yaprak Hekimi: Domates Yaprağı Hastalık Teşhisi
 
-Kameradan gelen domates yaprağı görüntüsünde 7 hastalığı ve sağlıklı yaprağı, T3 Gemstone O1'in C7x/MMA yapay zekâ hızlandırıcısında internetsiz ve gerçek zamanlı ayırt eden, emin olmadığında "emin değilim" diyen uç yapay zekâ uygulaması.
+Kameraya gösterilen domates yaprağında 7 hastalığı ve sağlıklı yaprağı, T3 Gemstone O1'in C7x/MMA yapay zekâ hızlandırıcısında internetsiz ayırt eden, kararını yaprağın neresine bakarak verdiğini ısı haritasıyla gösteren ve tanımadığı görüntüde "emin değilim" diyen uç yapay zekâ uygulaması.
+
+![Canlı arayüz](docs/arayuz.jpg)
+
+*Canlı arayüz. Ekran görüntüsü geliştirme sırasında bilgisayarda alındı (işlemci satırında "yalnız CPU" yazar); girdi test setinden bir fotoğraftır.*
 
 ## Problem ve kullanım senaryosu
 
@@ -13,14 +17,20 @@ Yaprak Hekimi, sera ya da tarlada elde tutulan veya sabit bir kameraya gösteril
 Uçta (kartta) çalışmanın gerekçeleri:
 
 - **İnternet yok:** Seralarda ve kırsal tarlalarda mobil bağlantı zayıftır; teşhis buluta bağımlı olmamalıdır.
-- **Gecikme ve maliyet:** Her kare için buluta görüntü göndermek hem yavaş hem pahalıdır; kart saniyede onlarca
-  kareyi yerinde işler.
+- **Gecikme ve maliyet:** Her kare için buluta görüntü göndermek hem yavaş hem pahalıdır; kart kareleri
+  yerinde işler.
 - **Veri gizliliği:** Üreticinin tarla görüntüleri dışarı çıkmaz.
 - **Düşük güç:** Tek kartla bir sera robotuna, ilaçlama aracına ya da sabit bir izleme direğine takılabilir.
 
-Tarla görüntüleri laboratuvar görüntülerinden çok farklıdır (karmaşık arka plan, ışık, birden çok yaprak). Bu
-yüzden test seti tamamen **gerçek tarla/sera fotoğraflarından** (PlantDoc) oluşur ve hiçbir test görüntüsü ya da
-yakın kopyası eğitimde kullanılmaz.
+Uygulamanın üç ayırt edici yanı:
+
+1. **Ana metrik gerçek tarla fotoğraflarından.** Bu alandaki modeller çoğunlukla düz arka planlı laboratuvar
+   görüntüleriyle ölçülür ve %98'in üzerinde sonuç bildirir. Aynı model tarlada çok daha düşük başarım gösterir.
+   Burada iki sonuç ayrı ayrı verilir: laboratuvar 0,98, tarla 0,66 makro-F1. Ana metrik zor olandır.
+2. **Yerini gösterir.** Isı haritası sonradan üretilen bir açıklama değildir; kararın kendisi bu haritanın
+   ortalamasıdır. Ek çıkarım maliyeti yoktur.
+3. **Bilmediğini söyler.** Model, domates yaprağı olmayan görüntülerde kararsız kalacak biçimde eğitildi. Eğitimde
+   görmediği 166 başka bitki fotoğrafının %95'inde ve 300 genel sahnenin tamamında "emin değilim" der.
 
 ## Donanım düzeneği
 
@@ -55,7 +65,9 @@ python3 src/canli.py --kaynak test-seti/goruntuler --web-port 8765  # kamerasız
 python3 src/degerlendir.py --test-seti test-seti --sonuc cikti/sonuc.json --cpu   # yalnız CPU karşılaştırması
 
 # test-seti/ ile değerlendirme (repo kök dizininden; degerlendir.sh'ı çalıştırır)
-sudo python3 olcum/calistir.py --takim yaprak-hekimi
+cd ../.. && python3 olcum/calistir.py --takim yaprak-hekimi
+# Resmî ölçüm + hızlandırıcı/CPU karşılaştırması tek komutta (docs/kart_olcumu/ altına yazar)
+bash takimlar/yaprak-hekimi/src/kart_olcumu.sh
 ```
 
 CSI kamera için O1 dokümantasyonundaki adımlar: `uEnv.txt`'ye `k3-am67a-t3-gem-o1-csi0-imx219.dtbo` eklenir,
@@ -68,7 +80,7 @@ oturumu bu yayını karta, kartın web arayüzünü de dizüstüne taşır. Çı
 
 ```bash
 # Dizüstünde (telefon yayını http://<telefon-ip>:8080/video adresinde)
-ssh -R 8080:<telefon-ip>:8080 -L 8765:localhost:8765 <kullanici>@<uzak-kart>
+ssh -p <port> -R 8080:<telefon-ip>:8080 -L 8765:localhost:8765 <kullanici>@<uzak-kart>
 # Kartta (aynı SSH oturumunda)
 sudo su
 apt install -y t3-gem-o1-edgeai     # uzak kartlarda her oturumda gerekebilir
@@ -79,89 +91,100 @@ python3 src/canli.py --kaynak http://localhost:8080/video --web-port 8765
 
 ## Model
 
-- **Mimari:** MobileNetV2 (ImageNet ön eğitimli, torchvision `IMAGENET1K_V2`), sınıflandırma başı
-  Dropout(0,2) + Linear(1280→8). Girdi 1×3×224×224 RGB, 0-255. ImageNet normalizasyonu modelin ilk katmanı olan
-  sabit (eğitilmeyen) derinlemesine 1×1 evrişimle yapılır; böylece normalizasyon da hızlandırıcıda çalışır.
-  Ön işleme (`src/onisleme.py`): kısa kenar 256, ortadan 224×224 kırpma.
+- **Mimari:** RegNetX-1.6GF omurga (8,3 milyon parametre, ImageNet ön eğitimli) + 1×1 evrişim (8 sınıf) + küresel
+  ortalama havuzlama. Girdi 1×3×288×288 RGB, 0-255. Çıktılar: `logit` (1×8) ve `harita` (1×8×9×9, sınıf ısı haritası).
+  ImageNet normalizasyonu ağın ilk katmanı olan sabit 1×1 evrişimle yapılır; o da hızlandırıcıda çalışır. Ağ yalnızca
+  Conv, Relu, Add, GlobalAveragePool ve Flatten içerir; bu işlemler TIDL'e uygun ve 8 bit nicemlemeye dayanıklı olduğu
+  için seçildi (SE bloğu, swish ya da dikkat katmanı yoktur).
 - **Model biçimi:** ONNX (opset 13, sabit şekil, onnxsim ile sadeleştirilmiş) + TIDL derleme çıktısı.
 - **Model dosyaları:** `model/yaprak_hekimi.onnx`, `model/artifacts/` (TIDL alt grafiği), `model/esik.json`
   (sıcaklık ölçekleme ve "emin değilim" eşiği).
 - **Görev türü:** Görüntü sınıflandırma, 8 sınıf: `saglikli`, `bakteriyel_leke`, `erken_yaniklik`,
   `gec_yaniklik`, `yaprak_kufu`, `septorya_yaprak_lekesi`, `sari_yaprak_kivircikligi` (TYLCV), `mozaik_virusu`.
-- **Başarım metriği ve gerekçesi:** **Makro-F1 (8 sınıf).** Sınıflar dengesizdir ve her hastalığın kaçırılması
-  ya da başka bir hastalıkla karıştırılması üretici için aynı derecede maliyetlidir (yanlış ilaç). Makro-F1 her sınıfa
-  eşit ağırlık verir; çoğunluk sınıflarını iyi bilip az görülen hastalıkları kaçıran bir modeli doğruluk gibi
-  ödüllendirmez. Ek olarak doğruluk, top-2 doğruluk, sınıf başına F1 ve "emin değilim" eşiğinde kabul oranı ile kabul
-  edilenlerde doğruluk raporlanır.
-- **Eğitim verisi:**
-  - *PlantVillage* (domates, 8 sınıf, 15.080 görüntü; laboratuvarda düz arka planla çekilmiş, CC BY-SA 3.0):
-    13.571 eğitim, 1.508 doğrulama. Test görüntülerine yakın kopya olan 1 görüntü eğitimden atıldı.
-  - *PlantDoc* (domates, 8 sınıf; internetten toplanmış gerçek tarla/sera fotoğrafları, CC BY 4.0): 448 eğitim,
-    78 doğrulama.
-  - Etiketler veri setlerinin klasör etiketleridir; sınıf adları Türkçeye eşlendi (`training/veri_hazirla.py`).
-    Veri setleri repoda paylaşılmaz; bölme ayrıntıları `docs/veri_raporu.json`'dadır.
-- **Test verisi:** `test-seti/` 218 görüntü (Test Seti Biçimleri: sınıflandırma; `siniflar.txt` + sınıf klasörleri),
-  tamamı PlantDoc tarla fotoğrafı: PlantDoc'un resmî test bölümü (69) ve resmî eğitim bölümünden ayrılmış
-  149 görüntü. Ayırma kuralları (`training/veri_hazirla.py`):
-  - Her görüntünün 64 bitlik dHash'i hesaplandı; PlantDoc içinde Hamming uzaklığı ≤ 8 olan yakın kopyalar aynı kümeye
-    kondu ve bir küme hiçbir zaman eğitim ile test arasında bölünmedi (744 görüntüde 25 çoklu küme bulundu).
-  - Test görüntülerine Hamming uzaklığı ≤ 6 olan PlantVillage görüntüleri eğitimden atıldı.
-  - Görüntülerin orijinal PlantDoc yolları `test-seti/kaynaklar.csv`'dedir (CC BY 4.0 atfı).
-  - Uzun kenar 512 piksele küçültüldü. Sınıf başına 19-30 örnek.
-- **Eğitim süreci:** Windows 11, NVIDIA RTX 3060 (12 GB), PyTorch 2.6 + CUDA 12.4, karma hassasiyet (fp16).
-  `training/egit.py --epok 24 --pd-payi 0.7`: epok başına 6.400 örnek, yığın 64, AdamW (omurga 4e-4, baş 2e-3,
-  ağırlık çökmesi 1e-4), 1 epok ısınma + kosinüs, etiket yumuşatma 0,1. Her yığının yaklaşık %70'i PlantDoc,
-  %30'u PlantVillage örneğidir ve her kaynak içinde sınıflar dengelenir; amaç modelin laboratuvarın düz arka
-  planını ezberlemesini önlemektir. Artırma: rastgele boyutlu kırpma (ölçek 0,35-1), yatay/dikey çevirme, ±25°
-  döndürme, renk oynatma, Gauss bulanıklığı. Bir koşu yaklaşık 13 dakika sürdü.
-  - **Model seçimi yalnızca doğrulama bölümüyle yapıldı** (PlantDoc doğrulama makro-F1 + 0,25 × PlantVillage
-    doğrulama makro-F1). İki koşu karşılaştırıldı: PlantDoc payı %50 (18 epok) ile doğrulama makro-F1 0,650;
-    %70 (24 epok) ile 0,712. İkincisinin 8. epoğu seçildi (`docs/kosu_karsilastirma.json`). Test seti bu seçimden
-    sonra yalnızca bir kez ölçüldü.
-  - Eğitim sonunda doğrulama logitleriyle sıcaklık ölçekleme yapıldı (T = 0,572) ve PlantDoc doğrulamasında en
-    güvensiz %25'lik dilimi ayıran "emin değilim" eşiği seçildi (0,64; `model/esik.json`).
-    Kayıtlar: `docs/egitim_raporu.json`.
+- **Başarım metriği ve gerekçesi:** **Tarla görüntülerinde makro-F1 (8 sınıf).** Sınıflar dengesizdir ve her
+  hastalığın kaçırılması ya da başka bir hastalıkla karıştırılması üretici için aynı derecede maliyetlidir (yanlış ilaç).
+  Makro-F1 her sınıfa eşit ağırlık verir. Yalnızca tarla görüntülerinden hesaplanır, çünkü uygulama tarlada
+  kullanılacaktır. Laboratuvar makro-F1'i, doğruluk, top-2 doğruluk, sınıf başına F1 ve eşikte kabul oranı ek metriktir.
+- **Eğitim verisi (5.644 domates görüntüsü + 1.900 "domates yaprağı değil" görüntüsü):**
+  - *PlantDoc* (CC BY 4.0): 521 gerçek tarla/sera fotoğrafı.
+  - *PlantVillage* (CC BY-SA 3.0): 5.123 laboratuvar görüntüsü (sınıf başına en çok 700).
+  - *Dış görüntüler:* PlantDoc'un diğer bitkilerinden 900 fotoğraf ve COCO val2017'nin insan içermeyen 1.000 karesi.
+    Bunlarda modelin çıktısı eşit dağılıma itilir (outlier exposure).
+  - Etiketler veri setlerinin kendi etiketleridir. Veri setleri repoda paylaşılmaz; sayılar `docs/ek_veri_raporu.json`.
+  - *Denenip elenen kaynaklar:* Tomatica (Endonezya, 1.849 görüntü) etiketleri PlantDoc ile uyuşmadığı için; iki sera
+    seti (ad_sera, imtiaz) skoru yükseltmediği için kullanılmadı (`docs/veri_kaynagi_denemesi.json`).
+- **Test verisi:** `test-seti/` 458 görüntü: 218 PlantDoc tarla fotoğrafı (ana metrik) ve 240 PlantVillage laboratuvar
+  görüntüsü (`lab_` ile başlar, ek metrik). Orijinal yollar `test-seti/kaynaklar.csv`'dedir.
+- **Sızıntı denetimi:** PlantDoc içindeki yakın kopyalar (dHash, Hamming ≤ 8) aynı kümede tutuldu; küme hiçbir zaman
+  eğitim ile test arasında bölünmedi. Test görüntülerine dHash'te Hamming ≤ 8 ya da DINOv2 gömmesinde kosinüs ≥ 0,92
+  yakınlıktaki eğitim görüntüleri atıldı.
+- **Eğitim süreci:** Windows 11, NVIDIA RTX 3060 (12 GB), PyTorch 2.6, karma hassasiyet. 10 epok × 6.400 örnek,
+  yığın 64, AdamW (omurga 5e-4, baş 2,5e-3), kosinüs, ağırlık üstel ortalaması. Her yığında sınıflar dengelenir ve PlantDoc'a
+  PlantVillage'ın 4 katı ağırlık verilir. Artırma: kırpma, döndürme, ışık, beyaz dengesi, bulanıklık, gürültü,
+  mixup/cutmix. Bir eğitim yaklaşık 5 dakika sürer.
+  - **Bilgi damıtma:** DINOv2 ViT-B/14 öğretmen aynı veriyle eğitildi. Her tarla fotoğrafının yumuşak etiketi, o
+    fotoğrafı görmemiş kat modelinden alındı. Öğretmen karta konmaz.
+  - **Seçim yalnızca çapraz doğrulamayla yapıldı:** PlantDoc eğitim görüntülerinde küme bazlı 4 kat.
+
+    | Koşu | Kat dışı tarla makro-F1 |
+    |---|---|
+    | RegNetX-1.6GF, damıtma yok | 0,653 |
+    | **+ damıtma + dış görüntüler (seçilen)** | **0,680** |
+    | + sera verisi | 0,675 |
+    | + sera verisi, RegNetX-3.2GF @320 | 0,675 |
+    | Öğretmen DINOv2 ViT-B/14 (86 milyon parametre) | 0,682 |
+
+    Son üç küçük model arasındaki fark gürültü düzeyindedir; en az veriyle aynı sonucu veren en küçük ağ seçildi. Karttaki
+    model, kendisinden yaklaşık 10 kat büyük öğretmenle aynı düzeydedir. Tavan büyük olasılıkla etiket gürültüsüdür:
+    PlantDoc'taki yakın kopya kümelerinin 8'inde görüntülere farklı hastalık etiketleri verilmiştir.
+  - **"Emin değilim" eşiği** kat dışı tahminlerden seçildi: kabul edilen kararlarda doğruluğu %80'e ulaştıran en düşük
+    eşik (0,65; sıcaklık 0,54). Ayrıntı: `docs/esik_raporu.json`.
 - **Hızlandırıcıya derleme:** TI edgeai-tidl-tools 11_00_06_00 (`SOC=am67a`, kartın C7x yazılımı 11_00_00_00 ile
-  uyumlu), ONNX Runtime `TIDLCompilationProvider`, 8 bit nicemleme, `accuracy_level=1`, 40 kalibrasyon karesi
-  (yalnızca PlantDoc eğitim bölümünden, `training/kalibrasyon/`), 5 kalibrasyon iterasyonu. Derleme x86 Ubuntu
-  22.04 gerektirdiği için `training/tidl_derle_colab.ipynb` defteriyle Google Colab'da yapılır; betik
-  `training/tidl_derle.py`. Rapor: `docs/tidl_derleme_raporu.json`.
-- **Hızlandırıcıda / CPU'da çalışan kısım:** Ağın tamamı (normalizasyon evrişimi, MobileNetV2 omurgası, küresel
-  ortalama havuzlama, tam bağlı katman) tek TIDL alt grafiği olarak C7x/MMA'da çalışacak şekilde tasarlandı; ağda
-  TIDL'in desteklemediği bir katman yoktur. CPU'da yalnızca JPEG çözme, yeniden boyutlandırma/kırpma ve logitlerden
-  softmax hesaplanır. Atanan düğüm sayısı derleme raporundadır.
-- **Hazır model kullanıldıysa:** MobileNetV2 ImageNet ağırlıkları (torchvision, BSD-3-Clause) başlangıç noktası
-  olarak kullanıldı; tüm ağ bu veriyle ince ayarlandı.
+  uyumlu), ONNX Runtime `TIDLCompilationProvider`, `accuracy_level=1`, 40 PlantDoc eğitim görüntüsüyle kalibrasyon.
+  Derleyici x86 Ubuntu gerektirir: `training/tidl_derle_colab.ipynb` (betik: `training/tidl_derle.py`). Bit genişliği,
+  test etiketlerine bakılmadan CPU (float) ile TIDL çıktılarının uyumuna göre seçilir. Rapor:
+  `docs/tidl_derleme_raporu.json`.
+- **Hızlandırıcıda / CPU'da çalışan kısım:** Ağın tamamı (normalizasyon, omurga, baş, havuzlama) C7x/MMA için
+  tasarlandı. CPU'da JPEG çözme, kırpma ve ölçekleme, softmax, ısı haritası çizimi ve web arayüzü çalışır. Atanan düğüm
+  sayısı derleme raporundadır. TIDL etkinleşmezse uygulama sessizce CPU'ya düşmez, hata verir.
+- **Hazır model kullanıldıysa:** RegNetX-1.6GF (torchvision/timm `tv2_in1k`) ve öğretmen için DINOv2 ViT-B/14 başlangıç
+  ağırlıkları; ikisi de bu veriyle ince ayarlandı.
 
 ## Sonuçlar
 
-`olcum/calistir.py` ile `test-seti/` üzerinde kartta alınacak sonuçlar (`sonuc.json`) kart ölçümünden sonra bu
-tabloya yazılacaktır.
+`olcum/calistir.py` ile `test-seti/` üzerinde kartta alınacak sonuçlar kart ölçümünden sonra bu tabloya yazılacaktır.
 
 | | Değer |
 |---|---|
-| Makro-F1 (8 sınıf) | Kartta ölçülecek |
+| Tarla makro-F1 (8 sınıf) | Kartta ölçülecek |
 | FPS | Kartta ölçülecek |
 | Gecikme ortalama / p95 (ms) | Kartta ölçülecek |
 
-Bilgisayarda ön ölçüm (kart sonucu değildir): aynı `src/degerlendir.py --cpu`, ONNX Runtime CPU (float32),
-aynı 218 test görüntüsü (`docs/pc_cpu_sonuc.json`, `docs/pc_cpu_karisiklik.json`).
+Bilgisayarda ölçüm (kart sonucu değildir): aynı `src/degerlendir.py --cpu`, ONNX Runtime CPU, float32
+(`docs/pc_cpu_sonuc.json`, `docs/pc_cpu_karisiklik.json`).
 
-| | Değer |
-|---|---|
-| Makro-F1 (8 sınıf) | 0,576 |
-| Doğruluk / top-2 doğruluk | %58,7 / %77,5 |
-| "Emin değilim" eşiğinde (0,64) kabul oranı / kabul edilenlerde doğruluk | %82,1 / %62,0 |
-| Sınıf F1: sağlıklı · bakteriyel leke · erken yanıklık · geç yanıklık | 0,76 · 0,20 · 0,53 · 0,80 |
-| Sınıf F1: yaprak küfü · septorya · sarı yaprak kıvırcıklığı · mozaik virüsü | 0,58 · 0,57 · 0,77 · 0,40 |
+| | Tarla (218) | Laboratuvar (240) |
+|---|---|---|
+| **Makro-F1** | **0,660** (%95 güven aralığı 0,59-0,72) | 0,983 |
+| Doğruluk | %66,5 | %98,3 |
+| Top-2 doğruluk | %84,4 | |
+| Eşikte kabul oranı / kabul edilenlerde doğruluk | %59,6 / %79,2 | |
 
-**Değerlendirme.** Aynı modelin laboratuvar (PlantVillage) doğrulamasındaki makro-F1'i 0,96'dır; tarla
-görüntülerinde 0,58'e düşmesi, bu alanda bilinen laboratuvar-tarla farkını dürüstçe gösterir. Bu yüzden metrik,
-laboratuvar görüntüleriyle değil yalnızca tarla görüntüleriyle raporlanır. En sık karışıklık bakteriyel lekenin
-septorya olarak tahmin edilmesidir (30 örnekten 15'i): iki hastalık da küçük koyu lekelerle başlar ve tarla
-fotoğrafında ayırt etmesi zordur. Mozaik virüsü de yaprak küfü ve sarı yaprak kıvırcıklığıyla karışır. Doğru
-hastalık örneklerin %77,5'inde modelin ilk iki tahmini arasındadır. Canlı uygulama ilk üç tahmini olasılıklarıyla
-gösterir ve güveni düşük kararlarda "emin değilim" der.
+| Sınıf (tarla) | F1 | Sınıf (tarla) | F1 |
+|---|---|---|---|
+| Sağlıklı | 0,76 | Yaprak küfü | 0,62 |
+| Bakteriyel leke | 0,48 | Septorya yaprak lekesi | 0,58 |
+| Erken yanıklık | 0,67 | Sarı yaprak kıvırcıklığı | 0,85 |
+| Geç yanıklık | 0,79 | Mozaik virüsü | 0,53 |
+
+**Değerlendirme.** Test sonucu (0,660) çapraz doğrulamayla (0,680) uyumludur. En sık hata, bakteriyel leke ile
+septoryanın karışmasıdır (30 bakteriyel leke fotoğrafının 13'ü septorya, 30 septorya fotoğrafının 5'i bakteriyel leke
+bulundu): ikisi de küçük koyu lekelerle başlar. Arayüz bu yüzden ilk üç
+olasılığı birlikte gösterir.
+
+**Test setinin kullanım geçmişi.** Test seti iki kez ölçüldü: ilk sürüm (MobileNetV2 @224, 18 Aralık) 0,576, bu sürüm
+0,660. İlk sürümün eğitiminde, dHash'in kaçırdığı ve test görüntülerine çok benzeyen 5 görüntü vardı; bu sürümde
+çıkarıldı. Bu sürümün bütün ayarları ölçümden önce sabitlendi (`docs/kosu_karsilastirma.json`).
 
 ## Demo videosu
 
@@ -185,7 +208,9 @@ betiklerinin yazılmasında kodlama asistanı olarak kullanıldı. Tüm sonuçla
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
 - **Üçüncü taraf model, veri seti ve kütüphaneler:**
   - PlantDoc (Singh vd., 2020), [github.com/pratikkayal/PlantDoc-Dataset](https://github.com/pratikkayal/PlantDoc-Dataset), CC BY 4.0: test seti ve eğitimin bir bölümü.
-  - PlantVillage (Hughes ve Salathé, 2015), [github.com/spMohanty/PlantVillage-Dataset](https://github.com/spMohanty/PlantVillage-Dataset), CC BY-SA 3.0: yalnızca eğitim ve doğrulama (repoda paylaşılmaz).
-  - MobileNetV2 ImageNet ağırlıkları, [torchvision](https://github.com/pytorch/vision), BSD-3-Clause.
+  - PlantVillage (Hughes ve Salathé, 2015), [github.com/spMohanty/PlantVillage-Dataset](https://github.com/spMohanty/PlantVillage-Dataset), CC BY-SA 3.0: eğitim ve `test-seti/` içindeki 240 laboratuvar görüntüsü.
+  - COCO val2017, [cocodataset.org](https://cocodataset.org): insan içermeyen 1.000 kare yalnızca eğitimde, 300 kare yalnızca red ölçümünde (repoda paylaşılmaz; açıklamalar CC BY 4.0, fotoğraflar Flickr lisanslı).
+  - RegNetX-1.6GF ImageNet ağırlıkları, [torchvision](https://github.com/pytorch/vision) (BSD-3-Clause), [timm](https://github.com/huggingface/pytorch-image-models) (Apache-2.0) üzerinden.
+  - DINOv2 ViT-B/14, [github.com/facebookresearch/dinov2](https://github.com/facebookresearch/dinov2), Apache-2.0: yalnızca eğitimde öğretmen ve benzerlik denetimi.
   - PyTorch (BSD-3-Clause), ONNX / ONNX Runtime (Apache-2.0 / MIT), onnxsim (Apache-2.0), OpenCV (Apache-2.0), NumPy (BSD-3-Clause).
   - TI edgeai-tidl-tools 11_00_06_00 (TI lisansı): yalnızca derleme için.

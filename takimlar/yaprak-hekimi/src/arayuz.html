@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yaprak Hekimi</title>
+<style>
+:root{--zemin:#f4f6f1;--kart:#fff;--yazi:#1c2a1f;--soluk:#5e6f62;--cizgi:#dbe2d8;--iyi:#2f8f46;--kotu:#c8372d;--belirsiz:#b87400}
+*{box-sizing:border-box}
+body{margin:0;background:var(--zemin);color:var(--yazi);font:16px/1.45 "Segoe UI",Ubuntu,"DejaVu Sans",sans-serif}
+header{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;padding:14px 22px;border-bottom:1px solid var(--cizgi);background:var(--kart)}
+h1{font-size:22px;margin:0}
+header span{color:var(--soluk)}
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:18px;padding:18px 22px;max-width:1500px;margin:auto}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);padding:12px}}
+section{background:var(--kart);border:1px solid var(--cizgi);border-radius:10px;padding:16px 18px;margin-bottom:14px}
+#goruntu{width:100%;display:block;border-radius:10px;background:#222;min-height:240px;max-height:74vh;object-fit:contain}
+.alt{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin-top:12px}
+.alt b{font-variant-numeric:tabular-nums}
+button{font:inherit;margin-left:auto;padding:7px 14px;border:1px solid var(--cizgi);border-radius:8px;background:var(--zemin);color:var(--yazi);cursor:pointer}
+button:focus-visible{outline:3px solid var(--iyi)}
+#teshis{font-size:34px;line-height:1.15;font-weight:700;margin:0 0 4px;min-height:78px;text-wrap:balance}
+#ozet{margin:0;color:var(--soluk);min-height:46px}
+.satir{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:4px 10px;margin-top:9px}
+.satir i{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.cubuk{grid-column:1/-1;height:8px;border-radius:4px;background:var(--zemin);overflow:hidden}
+.cubuk div{height:100%;background:var(--renk)}
+h2{font-size:15px;margin:0 0 6px}
+ul{margin:0;padding-left:20px}
+#gecmis{list-style:none;padding:0}
+#gecmis li{display:flex;gap:12px;padding:4px 0;border-top:1px solid var(--cizgi);font-variant-numeric:tabular-nums}
+#gecmis li:first-child{border:0}
+#gecmis em{margin-left:auto;font-style:normal;color:var(--soluk)}
+.not{color:var(--soluk);font-size:14px;margin:10px 0 0}
+</style>
+</head>
+<body>
+<header><h1>Yaprak Hekimi</h1><span>Domates yaprağı hastalık teşhisi, tamamı T3 Gemstone O1 üzerinde</span></header>
+<main>
+<div>
+<img id="goruntu" src="/akis.mjpg" alt="Canlı kamera görüntüsü">
+<div class="alt"><span>İşlemci: <b id="isl">-</b></span><span>Model: <b id="ms">-</b></span><span>Akış: <b id="fps">-</b></span><button id="isi" type="button">Isı haritasını gizle</button></div>
+</div>
+<div style="--renk:var(--soluk)" id="panel">
+<section aria-live="polite"><p id="teshis">Görüntü bekleniyor</p><p id="ozet"></p><div id="ilk3"></div></section>
+<section id="kart"><h2>Belirti</h2><p id="belirti" style="margin:0 0 12px"></p><h2>Ne yapmalı?</h2><ul id="oneri"></ul><p class="not">İlaç seçimi ve dozu için ziraat mühendisine danışın.</p></section>
+<section><h2>Teşhis geçmişi</h2><ul id="gecmis"><li>Henüz kararlı teşhis yok</li></ul></section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);let isi=true;
+const yuzde=x=>'%'+(100*x).toFixed(0);
+function liste(el,ogeler,yap){el.replaceChildren(...ogeler.map(yap))}
+function el(ad,metin,sinif){const e=document.createElement(ad);if(metin!=null)e.textContent=metin;if(sinif)e.className=sinif;return e}
+async function guncelle(){
+  try{
+    const d=await(await fetch('/durum.json')).json();if(!d.sinif)return;
+    const renk=!d.emin?'--belirsiz':d.sinif==='saglikli'?'--iyi':'--kotu';
+    $('panel').style.setProperty('--renk','var('+renk+')');$('teshis').style.color='var('+renk+')';
+    $('teshis').textContent=d.emin?d.etiket:'Emin değilim';
+    $('ozet').textContent=d.emin?d.bilgi.ozet:'En yakın tahmin: '+d.etiket+'. Yaprağı çerçevenin ortasına getirin, ışığı artırın.';
+    $('kart').hidden=!d.emin;$('belirti').textContent=d.bilgi.belirti;
+    liste($('oneri'),d.bilgi.oneri,x=>el('li',x));
+    liste($('ilk3'),d.ilk3,x=>{const s=el('div',null,'satir');s.append(el('span',x[0]),el('i',yuzde(x[1])));const c=el('div',null,'cubuk'),b=el('div');b.style.width=(100*x[1])+'%';c.append(b);s.append(c);return s});
+    $('isl').textContent=d.saglayici==='TIDL'?'C7x/MMA hızlandırıcı':'yalnız CPU';
+    $('ms').textContent=d.model_ms.toFixed(1)+' ms';$('fps').textContent=d.fps.toFixed(1)+' kare/sn';
+    isi=d.isi;$('isi').textContent=isi?'Isı haritasını gizle':'Isı haritasını göster';
+    if(d.gecmis.length)liste($('gecmis'),d.gecmis,x=>{const s=el('li');s.append(el('span',x.saat),el('span',x.etiket),el('em',yuzde(x.guven)));return s});
+  }catch(e){}
+}
+$('isi').onclick=()=>fetch(isi?'/isi/kapat':'/isi/ac').then(guncelle);
+setInterval(guncelle,250);
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "aciklama": "Ek veri kaynaklarının etiket tutarlılığı. DINOv2 ViT-B/14 gömmeleri + lojistik regresyon, makro-F1. Test seti kullanılmadı.",
+  "kaynak_ici_5_katli": {
+    "plantdoc": 0.628,
+    "tomatica_gunungmanik": 0.449,
+    "tomatica_samarang": 0.8,
+    "ad_sera": 0.651
+  },
+  "kaynaklar_arasi": {
+    "samarang->gunungmanik": 0.253,
+    "gunungmanik->samarang": 0.213,
+    "plantdoc->samarang": 0.287,
+    "plantdoc->gunungmanik": 0.201,
+    "plantdoc->ad_sera": 0.481
+  },
+  "plantdoc_5_katli_ek_kaynakla": {
+    "yalniz_plantdoc": 0.628,
+    "+ad_sera": 0.617,
+    "+imtiaz": 0.617,
+    "+tomatica_samarang": 0.577,
+    "+tomatica_gunungmanik": 0.624
+  },
+  "karar": "tomatica (iki bölge de) eğitimden ve testten çıkarıldı."
+}

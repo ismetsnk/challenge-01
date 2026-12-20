@@ -1,15 +1,13 @@
-"""Model girdisini hazırlayan ortak ön işleme. Eğitimdeki doğrulama, TIDL kalibrasyonu, test değerlendirmesi
-ve canlı uygulama aynı işlevi kullanır; böylece kartta ve bilgisayarda girdi birebir aynı olur.
+"""Model girdisini hazırlayan ortak ön işleme. TIDL kalibrasyonu, test değerlendirmesi ve canlı uygulama aynı
+işlevi kullanır; eğitimdeki doğrulama da aynı geometriyi uygular.
 
 Girdi: OpenCV BGR uint8 görüntü (herhangi bir boyut).
-Çıktı: 1x3x224x224 float32, RGB, 0-255 aralığında. Normalizasyon (ImageNet ortalama/std) modelin içindeki
-sabit 1x1 evrişimle yapılır, bu yüzden burada yapılmaz.
+Çıktı: 1x3xBxB float32, RGB, 0-255. Normalizasyon modelin içindeki sabit 1x1 evrişimle yapılır.
 """
 import cv2
 import numpy as np
 
-GIRDI = 224
-KISA_KENAR = 256
+PAY = 0.95  # ortadan alınan karenin kısa kenara oranı
 SINIF_ADLARI = {
     "saglikli": "Sağlıklı",
     "bakteriyel_leke": "Bakteriyel leke",
@@ -22,25 +20,21 @@ SINIF_ADLARI = {
 }
 
 
-def kirp_ve_olcekle(bgr: np.ndarray) -> np.ndarray:
-    """Kısa kenarı 256'ya ölçekler, ortadan 224x224 kırpar. BGR uint8 döndürür."""
+def kirp_ve_olcekle(bgr: np.ndarray, boy: int, pay: float = PAY) -> np.ndarray:
+    """Ortadan, kısa kenarın 'pay' katı büyüklüğünde kare kırpar ve boy x boy'a ölçekler. BGR uint8 döndürür."""
     h, w = bgr.shape[:2]
-    s = KISA_KENAR / min(h, w)
-    yeni = (max(GIRDI, round(w * s)), max(GIRDI, round(h * s)))
-    yontem = cv2.INTER_AREA if s < 1 else cv2.INTER_LINEAR
-    g = cv2.resize(bgr, yeni, interpolation=yontem)
-    y0 = (g.shape[0] - GIRDI) // 2
-    x0 = (g.shape[1] - GIRDI) // 2
-    return g[y0:y0 + GIRDI, x0:x0 + GIRDI]
+    k = max(1, round(min(h, w) * pay))
+    y0, x0 = (h - k) // 2, (w - k) // 2
+    return cv2.resize(bgr[y0:y0 + k, x0:x0 + k], (boy, boy), interpolation=cv2.INTER_AREA if k > boy else cv2.INTER_LINEAR)
 
 
-def tensore(bgr224: np.ndarray) -> np.ndarray:
-    rgb = cv2.cvtColor(bgr224, cv2.COLOR_BGR2RGB)
+def tensore(bgr: np.ndarray) -> np.ndarray:
+    rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
     return np.ascontiguousarray(rgb.transpose(2, 0, 1)[None].astype(np.float32))
 
 
-def hazirla(bgr: np.ndarray) -> np.ndarray:
-    return tensore(kirp_ve_olcekle(bgr))
+def hazirla(bgr: np.ndarray, boy: int) -> np.ndarray:
+    return tensore(kirp_ve_olcekle(bgr, boy))
 
 
 def oku(yol) -> np.ndarray:
