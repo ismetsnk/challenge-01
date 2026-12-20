@@ -16,12 +16,12 @@ cp /tmp/yaprak-sonuc/ozet.json "$CIKTI/ozet.json"
 cp /tmp/yaprak-sonuc/yaprak-hekimi/durum.json "$CIKTI/durum.json"
 cp /tmp/yaprak-sonuc/yaprak-hekimi/cikti/* "$CIKTI/"
 
-echo "== 2/3 Aynı 40 görüntüde hızlandırıcı ve yalnız CPU"
+echo "== 2/3 Karşılaştırma: 8 bit derleme (bütün test seti) ve yalnız CPU (40 görüntü)"
 set +u; source /opt/t3-edgeai-env; set -u
 cd "$TAKIM"
-python3 src/degerlendir.py --test-seti test-seti --ornek 40 --sonuc /tmp/hiz_tidl/sonuc.json
+python3 src/degerlendir.py --test-seti test-seti --artifacts model/artifacts_8bit --sonuc /tmp/hiz_8bit/sonuc.json
 python3 src/degerlendir.py --test-seti test-seti --ornek 40 --sonuc /tmp/hiz_cpu/sonuc.json --cpu
-cp /tmp/hiz_tidl/sonuc.json "$CIKTI/hiz_40_tidl.json"
+cp /tmp/hiz_8bit/sonuc.json "$CIKTI/sonuc_8bit.json"
 cp /tmp/hiz_cpu/sonuc.json "$CIKTI/hiz_40_cpu.json"
 
 echo "== 3/3 Ortam"

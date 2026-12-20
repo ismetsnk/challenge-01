@@ -37,7 +37,7 @@ import numpy as np
 
 KLASOR = Path(__file__).resolve().parent
 sys.path.insert(0, str(KLASOR))
-from cikarim import Siniflandirici  # noqa: E402
+from cikarim import ARTIFACTS, Siniflandirici  # noqa: E402
 from onisleme import PAY, SINIF_ADLARI, tensore  # noqa: E402
 
 KARARLI_KARE = 12
@@ -219,6 +219,7 @@ def main():
     p.add_argument("--genislik", type=int, default=1280)
     p.add_argument("--yukseklik", type=int, default=720)
     p.add_argument("--cpu", action="store_true", help="hızlandırıcı yerine yalnız CPU (karşılaştırma)")
+    p.add_argument("--artifacts", type=Path, default=ARTIFACTS, help="TIDL derlemesi (hızlı yedek: model/artifacts_8bit)")
     p.add_argument("--web-port", type=int, default=8765, help="0: web arayüzü kapalı")
     p.add_argument("--ekran", action="store_true", help="HDMI ekranda OpenCV penceresi")
     p.add_argument("--kaydet", type=Path, help="işaretli görüntüyü videoya yaz")
@@ -230,7 +231,7 @@ def main():
 
     siniflar = (KLASOR.parent / "test-seti" / "siniflar.txt").read_text(encoding="utf-8").split()
     bilgi = json.loads((KLASOR / "bilgi.json").read_text(encoding="utf-8"))
-    model = Siniflandirici("cpu" if a.cpu else "tidl")
+    model = Siniflandirici("cpu" if a.cpu else "tidl", artifacts=a.artifacts)
     cap = kaynak_ac(a.kaynak, a.genislik, a.yukseklik, a.klasor_sure)
     dosya_mi = os.path.isfile(a.kaynak)
     okuyucu = EnYeniKare(cap, dosya_mi)

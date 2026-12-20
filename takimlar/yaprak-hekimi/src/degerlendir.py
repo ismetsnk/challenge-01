@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cikarim import Siniflandirici  # noqa: E402
+from cikarim import ARTIFACTS, Siniflandirici  # noqa: E402
 from onisleme import oku  # noqa: E402
 
 ISINMA = 10
@@ -42,6 +42,7 @@ def main():
     p.add_argument("--test-seti", type=Path, required=True)
     p.add_argument("--sonuc", type=Path, required=True)
     p.add_argument("--cpu", action="store_true", help="hızlandırıcı yerine yalnız ARM/x86 CPU")
+    p.add_argument("--artifacts", type=Path, default=ARTIFACTS, help="TIDL derlemesi (hızlı yedek: model/artifacts_8bit)")
     p.add_argument("--ornek", type=int, default=0, help="eşit aralıkla seçilmiş bu kadar görüntü (yalnız hız karşılaştırması için)")
     a = p.parse_args()
 
@@ -54,7 +55,7 @@ def main():
     if not ornekler:
         raise SystemExit("test-seti/goruntuler/ boş")
 
-    model = Siniflandirici("cpu" if a.cpu else "tidl")
+    model = Siniflandirici("cpu" if a.cpu else "tidl", artifacts=a.artifacts)
     x0 = model.hazirla(oku(ornekler[0][0]))
     for _ in range(ISINMA):
         model.calistir(x0)
