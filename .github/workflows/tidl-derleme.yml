@@ -8,7 +8,7 @@ permissions:
 jobs:
   derle:
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    timeout-minutes: 240
     env:
       REL: 11_00_06_00
       BASE: https://software-dl.ti.com/jacinto7/esd/tidl-tools/11_00_06_00
@@ -17,6 +17,7 @@ jobs:
       - name: TI derleme araçlarını kur (AM67A)
         run: |
           set -euo pipefail
+          sudo apt-get -qq update && sudo apt-get -qq install -y libyaml-cpp-dev libglib2.0-0 graphviz > /dev/null
           python3.10 --version
           python3.10 -m venv "$HOME/tidl_env"
           source "$HOME/tidl_env/bin/activate"
