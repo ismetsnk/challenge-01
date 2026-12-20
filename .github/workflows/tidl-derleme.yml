@@ -40,9 +40,11 @@ jobs:
           export TIDL_TOOLS_PATH="$HOME/tidl_tools"
           export LD_LIBRARY_PATH="$TIDL_TOOLS_PATH:${LD_LIBRARY_PATH:-}"
           cd takimlar/yaprak-hekimi
-          for bit in 8 16; do
-            python training/tidl_derle.py --bit $bit --artifacts "$GITHUB_WORKSPACE/cikti/artifacts_$bit" \
-              --rapor "$GITHUB_WORKSPACE/cikti/rapor_$bit.json" 2>&1 | tee "$GITHUB_WORKSPACE/derleme_$bit.log" | tail -60
+          for s in "8 4" "16 0" "8 0"; do
+            set -- $s; ad=b$1_o$2
+            python training/tidl_derle.py --bit $1 --olcek-turu $2 --artifacts "$GITHUB_WORKSPACE/cikti/artifacts_$ad" \
+              --rapor "$GITHUB_WORKSPACE/cikti/rapor_$ad.json" > "$GITHUB_WORKSPACE/derleme_$ad.log" 2>&1 || echo "$ad HATA"
+            tail -60 "$GITHUB_WORKSPACE/derleme_$ad.log"
           done
           mv "$GITHUB_WORKSPACE"/derleme_*.log "$GITHUB_WORKSPACE/cikti/"
           ls -laR "$GITHUB_WORKSPACE/cikti"
