@@ -7,8 +7,9 @@ içindedir (Google Colab'da tarayıcıdan çalışır).
 Kalibrasyon kareleri training/kalibrasyon/ altındaki 40 PlantDoc eğitim görüntüsüdür (test setinden değil).
 Ön işleme kartla aynıdır (src/onisleme.py).
 
-Derleme sonrası aynı kareler ve test-seti/ üzerinde CPU (float) ile TIDL (8 bit, x86 öykünmesi) çıktıları
-karşılaştırılır ve docs/tidl_derleme_raporu.json yazılır.
+Derleme sonrası test-seti/ görüntülerinde CPU (float) ile TIDL (x86 öykünmesi) çıktılarının uyumu ölçülür ve
+docs/tidl_derleme_raporu.json yazılır. Uyum ölçümü etiketleri kullanmaz; başarım yalnızca --dogruluk verilirse
+hesaplanır. Böylece derleme ayarı seçerken test başarımına bakılmamış olur.
 
 Kullanım:
   export TIDL_TOOLS_PATH=<edgeai-tidl-tools>/tools/AM67A/tidl_tools
@@ -38,6 +39,8 @@ def main():
     p.add_argument("--kalibrasyon", type=Path, default=TAKIM / "training" / "kalibrasyon")
     p.add_argument("--bit", type=int, default=8, choices=[8, 16])
     p.add_argument("--iterasyon", type=int, default=5)
+    p.add_argument("--dogruluk", action="store_true", help="test etiketleriyle doğruluğu da hesapla (yalnız son model)")
+    p.add_argument("--rapor", type=Path, default=TAKIM / "docs" / "tidl_derleme_raporu.json")
     a = p.parse_args()
 
     araclar = os.environ.get("TIDL_TOOLS_PATH")
@@ -120,13 +123,14 @@ def main():
         "alt_graf_sayisi": alt_graf,
         "test_ornek_sayisi": len(test),
         "cpu_tidl_top1_uyumu": round(uyum / len(test), 4),
-        "cpu_float_dogruluk": round(dogru_cpu / len(test), 4),
-        "tidl_oykunme_dogruluk": round(dogru_tidl / len(test), 4),
         "logit_mutlak_fark_ortalama": round(float(np.mean(farklar)), 4),
         "logit_mutlak_fark_en_buyuk": round(float(np.max(farklar)), 4),
     }
-    (TAKIM / "docs" / "tidl_derleme_raporu.json").write_text(json.dumps(rapor, ensure_ascii=False, indent=2),
-                                                             encoding="utf-8")
+    if a.dogruluk:
+        rapor["cpu_float_dogruluk"] = round(dogru_cpu / len(test), 4)
+        rapor["tidl_oykunme_dogruluk"] = round(dogru_tidl / len(test), 4)
+    a.rapor.parent.mkdir(parents=True, exist_ok=True)
+    a.rapor.write_text(json.dumps(rapor, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(rapor, ensure_ascii=False, indent=2))
 
 

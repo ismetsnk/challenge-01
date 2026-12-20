@@ -1,0 +1,53 @@
+name: TIDL derleme
+# Yalnızca derleme dalında çalışır; yarışma PR'ına dahil değildir.
+on:
+  push:
+    branches: [tidl-derleme]
+permissions:
+  contents: read
+jobs:
+  derle:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    env:
+      REL: 11_00_06_00
+      BASE: https://software-dl.ti.com/jacinto7/esd/tidl-tools/11_00_06_00
+    steps:
+      - uses: actions/checkout@v4
+      - name: TI derleme araçlarını kur (AM67A)
+        run: |
+          set -euo pipefail
+          python3.10 --version
+          python3.10 -m venv "$HOME/tidl_env"
+          source "$HOME/tidl_env/bin/activate"
+          pip -q install --upgrade pip
+          cd "$HOME"
+          wget -nv "$BASE/TIDL_TOOLS/AM67A/tidl_tools.tar.gz"
+          tar -xzf tidl_tools.tar.gz
+          cd tidl_tools
+          [ -e libvx_tidl_rt.so.1.0 ] || ln -s libvx_tidl_rt.so libvx_tidl_rt.so.1.0
+          cd ..
+          pip -q install "$BASE/OSRT_TOOLS/X86_64_LINUX/UBUNTU_22_04/onnxruntime_tidl-1.15.0-cp310-cp310-linux_x86_64.whl"
+          pip -q install numpy==1.23.0 onnx==1.14.0 protobuf==3.20.3 opencv-python-headless==4.8.1.78
+          export TIDL_TOOLS_PATH="$HOME/tidl_tools"
+          export LD_LIBRARY_PATH="$TIDL_TOOLS_PATH:${LD_LIBRARY_PATH:-}"
+          python -c "import onnxruntime as ort; print(ort.__version__, ort.get_available_providers())"
+      - name: Modeli derle
+        run: |
+          set -euo pipefail
+          source "$HOME/tidl_env/bin/activate"
+          export TIDL_TOOLS_PATH="$HOME/tidl_tools"
+          export LD_LIBRARY_PATH="$TIDL_TOOLS_PATH:${LD_LIBRARY_PATH:-}"
+          cd takimlar/yaprak-hekimi
+          for bit in 8 16; do
+            python training/tidl_derle.py --bit $bit --artifacts "$GITHUB_WORKSPACE/cikti/artifacts_$bit" \
+              --rapor "$GITHUB_WORKSPACE/cikti/rapor_$bit.json" 2>&1 | tee "$GITHUB_WORKSPACE/derleme_$bit.log" | tail -60
+          done
+          mv "$GITHUB_WORKSPACE"/derleme_*.log "$GITHUB_WORKSPACE/cikti/"
+          ls -laR "$GITHUB_WORKSPACE/cikti"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tidl-cikti
+          path: cikti/
+          if-no-files-found: warn
