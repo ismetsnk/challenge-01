@@ -97,8 +97,9 @@ python3 src/canli.py --kaynak http://localhost:8080/video --web-port 8765
   Conv, Relu, Add, GlobalAveragePool ve Flatten içerir; bu işlemler TIDL'e uygun ve 8 bit nicemlemeye dayanıklı olduğu
   için seçildi (SE bloğu, swish ya da dikkat katmanı yoktur).
 - **Model biçimi:** ONNX (opset 13, sabit şekil, onnxsim ile sadeleştirilmiş) + TIDL derleme çıktısı.
-- **Model dosyaları:** `model/yaprak_hekimi.onnx`, `model/artifacts/` (TIDL alt grafiği), `model/esik.json`
-  (sıcaklık ölçekleme ve "emin değilim" eşiği).
+- **Model dosyaları:** `model/yaprak_hekimi.onnx`, `model/artifacts/` (16 bit TIDL alt grafiği, varsayılan),
+  `model/artifacts_8bit/` (daha hızlı 8 bit yedek, `--artifacts model/artifacts_8bit`), `model/esik.json` (sıcaklık ve
+  "emin değilim" eşiği).
 - **Görev türü:** Görüntü sınıflandırma, 8 sınıf: `saglikli`, `bakteriyel_leke`, `erken_yaniklik`,
   `gec_yaniklik`, `yaprak_kufu`, `septorya_yaprak_lekesi`, `sari_yaprak_kivircikligi` (TYLCV), `mozaik_virusu`.
 - **Başarım metriği ve gerekçesi:** **Tarla görüntülerinde makro-F1 (8 sınıf).** Sınıflar dengesizdir ve her
@@ -143,11 +144,18 @@ python3 src/canli.py --kaynak http://localhost:8080/video --web-port 8765
   uyumlu; `c7x_firmware_version=11_00_00_00`), ONNX Runtime `TIDLCompilationProvider`, `accuracy_level=1`, 40 PlantDoc
   eğitim görüntüsüyle kalibrasyon. Betik, derlenmiş ağın başlığını karttaki aygıt yazılımına karşı denetler.
   Derleyici x86 Ubuntu gerektirir: `training/tidl_derle_colab.ipynb` (betik: `training/tidl_derle.py`). Nicemleme
-  seçeneği, test etiketlerine bakılmadan CPU (float) ile TIDL çıktılarının uyumuna göre seçilir. Rapor:
-  `docs/tidl_derleme_raporu.json`.
-- **Hızlandırıcıda / CPU'da çalışan kısım:** Ağın tamamı (normalizasyon, omurga, baş, havuzlama) C7x/MMA için
-  tasarlandı. CPU'da JPEG çözme, kırpma ve ölçekleme, softmax, ısı haritası çizimi ve web arayüzü çalışır. Atanan düğüm
-  sayısı derleme raporundadır. TIDL etkinleşmezse uygulama sessizce CPU'ya düşmez, hata verir.
+  seçeneği, test etiketlerine bakılmadan, float modelle aynı kararı verme oranına göre seçildi (tarla görüntüleri, x86'da
+  TIDL öykünmesi; `docs/tidl_derleme_raporu.json`):
+
+    | Derleme | Float ile aynı karar |
+    |---|---|
+    | **16 bit (seçilen)** | **%98,2** |
+    | 8 bit, kanal başına (hızlı yedek) | %95,9 |
+    | 8 bit, tensör başına (elendi) | %89,4 |
+
+- **Hızlandırıcıda / CPU'da çalışan kısım:** Ağın **136 düğümünün 136'sı** (normalizasyon, omurga, baş, havuzlama) tek
+  TIDL alt grafiği olarak C7x/MMA'ya atandı; CPU'da kalan katman yoktur. CPU'da yalnızca JPEG çözme, kırpma ve ölçekleme,
+  softmax, ısı haritası çizimi ve web arayüzü çalışır. TIDL etkinleşmezse uygulama sessizce CPU'ya düşmez, hata verir.
 - **Hazır model kullanıldıysa:** RegNetX-1.6GF (torchvision/timm `tv2_in1k`) ve öğretmen için DINOv2 ViT-B/14 başlangıç
   ağırlıkları; ikisi de bu veriyle ince ayarlandı.
 
@@ -161,15 +169,18 @@ python3 src/canli.py --kaynak http://localhost:8080/video --web-port 8765
 | FPS | Kartta ölçülecek |
 | Gecikme ortalama / p95 (ms) | Kartta ölçülecek |
 
-Bilgisayarda ölçüm (kart sonucu değildir): aynı `src/degerlendir.py --cpu`, ONNX Runtime CPU, float32
-(`docs/pc_cpu_sonuc.json`, `docs/pc_cpu_karisiklik.json`).
+Bilgisayarda ölçüm (kart sonucu değildir). *Float:* `src/degerlendir.py --cpu`, ONNX Runtime CPU
+(`docs/pc_cpu_sonuc.json`). *16 bit:* karta konan derlemenin x86'da TIDL öykünmesi (`docs/tidl_derleme_raporu.json`).
 
-| | Tarla (218) | Laboratuvar (240) |
-|---|---|---|
-| **Makro-F1** | **0,660** (%95 güven aralığı 0,59-0,72) | 0,983 |
-| Doğruluk | %66,5 | %98,3 |
-| Top-2 doğruluk | %84,4 | |
-| Eşikte kabul oranı / kabul edilenlerde doğruluk | %59,6 / %79,2 | |
+| | Tarla, float | Tarla, 16 bit | Laboratuvar, float | Laboratuvar, 16 bit |
+|---|---|---|---|---|
+| **Makro-F1** | **0,660** (%95 güven aralığı 0,59-0,72) | **0,656** | 0,983 | 0,979 |
+| Doğruluk | %66,5 | %66,1 | %98,3 | |
+| Top-2 doğruluk | %84,4 | | | |
+| Eşikte kabul oranı | %59,6 | %55,0 | | |
+| Kabul edilenlerde doğruluk | %79,2 | %80,8 | | |
+
+Sınıf başına sonuçlar (float; `docs/pc_cpu_karisiklik.json`):
 
 | Sınıf (tarla) | F1 | Sınıf (tarla) | F1 |
 |---|---|---|---|

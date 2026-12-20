@@ -1,0 +1,99 @@
+{
+ "aciklama": "Üç derleme seçeneği x86'da TIDL öykünmesiyle 458 test görüntüsünde karşılaştırıldı. Seçim, etiketlere bakılmadan CPU (float) ile aynı karar oranına göre yapıldı. Kart sonucu değildir.",
+ "secenekler": {
+  "16 bit (seçilen; model/artifacts)": {
+   "araclar": "edgeai-tidl-tools 11_00_06_00, SOC=am67a",
+   "c7x_firmware_version": "11_00_00_00",
+   "derlenmis_ag_basligi": {
+    "subgraph_0_tidl_net.bin": "0x20250429"
+   },
+   "tensor_bits": 16,
+   "quantization_scale_type": 0,
+   "kalibrasyon_karesi": 40,
+   "kalibrasyon_iterasyonu": 10,
+   "onnx_dugum_sayisi": 136,
+   "hizlandiriciya_atanan_dugum": 136,
+   "alt_graf_sayisi": 1,
+   "uyum_ornek_sayisi": 458,
+   "cpu_tidl_top1_uyumu": 0.9891,
+   "logit_mutlak_fark_ortalama": 0.1965,
+   "logit_mutlak_fark_en_buyuk": 0.8079,
+   "cpu_tidl_top1_uyumu_tarla": 0.9817,
+   "cpu_tidl_top1_uyumu_laboratuvar": 0.9958
+  },
+  "8 bit, kanal başına (hızlı yedek; model/artifacts_8bit)": {
+   "araclar": "edgeai-tidl-tools 11_00_06_00, SOC=am67a",
+   "c7x_firmware_version": "11_00_00_00",
+   "derlenmis_ag_basligi": {
+    "subgraph_0_tidl_net.bin": "0x20250429"
+   },
+   "tensor_bits": 8,
+   "quantization_scale_type": 4,
+   "kalibrasyon_karesi": 40,
+   "kalibrasyon_iterasyonu": 10,
+   "onnx_dugum_sayisi": 136,
+   "hizlandiriciya_atanan_dugum": 136,
+   "alt_graf_sayisi": 1,
+   "uyum_ornek_sayisi": 458,
+   "cpu_tidl_top1_uyumu": 0.9782,
+   "logit_mutlak_fark_ortalama": 0.3351,
+   "logit_mutlak_fark_en_buyuk": 2.0259,
+   "cpu_tidl_top1_uyumu_tarla": 0.9587,
+   "cpu_tidl_top1_uyumu_laboratuvar": 0.9958
+  },
+  "8 bit, tensör başına (elendi)": {
+   "araclar": "edgeai-tidl-tools 11_00_06_00, SOC=am67a",
+   "c7x_firmware_version": "11_00_00_00",
+   "derlenmis_ag_basligi": {
+    "subgraph_0_tidl_net.bin": "0x20250429"
+   },
+   "tensor_bits": 8,
+   "quantization_scale_type": 0,
+   "kalibrasyon_karesi": 40,
+   "kalibrasyon_iterasyonu": 10,
+   "onnx_dugum_sayisi": 136,
+   "hizlandiriciya_atanan_dugum": 136,
+   "alt_graf_sayisi": 1,
+   "uyum_ornek_sayisi": 458,
+   "cpu_tidl_top1_uyumu": 0.9389,
+   "logit_mutlak_fark_ortalama": 0.7931,
+   "logit_mutlak_fark_en_buyuk": 2.4422,
+   "cpu_tidl_top1_uyumu_tarla": 0.8945,
+   "cpu_tidl_top1_uyumu_laboratuvar": 0.9792
+  }
+ },
+ "secilenin_test_sonucu_oykunme": {
+  "makro_f1_tarla": 0.6564,
+  "dogruluk_tarla": 0.6606,
+  "makro_f1_laboratuvar": 0.9794,
+  "kabul_orani_tarla": 0.5505,
+  "kabul_edilenlerde_dogruluk_tarla": 0.8083,
+  "sinif_f1_tarla": [
+   0.76,
+   0.481,
+   0.633,
+   0.774,
+   0.607,
+   0.592,
+   0.852,
+   0.552
+  ]
+ },
+ "ayni_islemcide_float": {
+  "makro_f1_tarla": 0.6598,
+  "dogruluk_tarla": 0.6651,
+  "makro_f1_laboratuvar": 0.9835,
+  "kabul_orani_tarla": 0.5963,
+  "kabul_edilenlerde_dogruluk_tarla": 0.7923,
+  "sinif_f1_tarla": [
+   0.76,
+   0.481,
+   0.667,
+   0.787,
+   0.618,
+   0.58,
+   0.852,
+   0.533
+  ]
+ }
+}
